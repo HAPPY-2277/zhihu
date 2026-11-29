@@ -1,0 +1,28 @@
+# 依赖与构建产物（dist/ MUST NOT 入库，见 AGENTS.md §4）
+node_modules/
+dist/
+dist.zip
+
+# 临时文件与日志
+tmp/
+*.log
+.env
+.env.*
+
+# 交付压缩包走 release，不入库
+*.zip
+
+# 系统与编辑器垃圾
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# 官方素材包解压产生的 macOS 垃圾（素材本体照常入库）
+material/__MACOSX/
+._*
+
+# 本地 agent 工具目录
+.box-agent/
+.box-agent-scratch/
+.workbuddy/
