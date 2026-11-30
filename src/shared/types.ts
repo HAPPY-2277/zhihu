@@ -1,23 +1,139 @@
-// 正文与阅读状态契约 v0.1（docs/p1-division.md §3.1）。
-// 归属 B：本版为 A 侧编译所需的契约落盘，字段以 B 复核后的版本为准。
+/**
+ * P1 接口契约的共享类型。唯一事实源是 docs/contracts.md，本文件与之逐字段对应。
+ *
+ * 约束（AGENTS.md §5 契约先行）：
+ * - 本文件只有类型声明，不得出现 const / function / class / enum —— content、popup、dashboard
+ *   三条链都引用它，任何运行时值都会被拖进 content 包（AGENTS.md §4 产物体积限制）。
+ * - 只放类型，不放 DOM 操作、不放 reader 实现；DOM 相关签名在 reader.ts 内部声明。
+ */
 
+/** 正文段落。top 是文档坐标，解析时算一次，ResizeObserver 触发时刷新（E01 禁止滚动回调里读 offsetTop） */
 export interface Paragraph {
+  /** 段落序号，0 起，切段后连续 */
   idx: number;
+  /** 段落纯文本，已 trim、折叠连续空白 */
   text: string;
+  /** text.length，UTF-16 码元，与 totalChars 口径一致 */
   chars: number;
-  top: number; // 文档坐标，解析时算一次，ResizeObserver 时刷新
+  /** 文档坐标 top（px），与 scrollY 同一坐标系，不含当前滚动偏移 */
+  top: number;
 }
 
+/** 不注入的原因。popup 需要据此显示「当前页不适用」及理由（p1-division §2.1 T1-7） */
 export type IneligibleReason = 'unsupported' | 'short' | 'no-content';
 
+/** 阅读节奏异常，支撑 sleepy 态；三者互斥，优先级 revisit > fast > slow（plan §2.1） */
+export type AnomalyKind = 'fast' | 'slow' | 'revisit';
+
+/** 一个页面实例的只读快照，必须纯 JSON 可序列化，不得含 DOM / 函数 / 循环引用 */
 export interface ReaderSnapshot {
   url: string;
   title: string;
+  /** 有效段落数（已按 chars >= 20 过滤） */
   paragraphCount: number;
+  /** Σ paragraph.chars */
   totalChars: number;
-  progress: number;      // 0..1
-  charsPerSec: number;   // 15s 滑动窗口
-  anomaly: 'fast' | 'slow' | 'revisit' | null;
+  /** 0..1，单调非减 */
+  progress: number;
+  /** 15s 滑动窗口字符/秒 */
+  charsPerSec: number;
+  anomaly: AnomalyKind | null;
+  /** false 时 reason 必存在 */
   eligible: boolean;
   reason?: IneligibleReason;
 }
+
+/** reader 句柄。destroy 幂等，调用后不得再触发 onUpdate */
+export interface ReaderHandle {
+  getSnapshot(): ReaderSnapshot;
+  destroy(): void;
+}
+
+export type ReaderUpdateHandler = (snapshot: ReaderSnapshot) => void;
+
+/** content ↔ popup 请求（docs/contracts.md §1.4） */
+export interface ZhpetGetStateRequest {
+  type: 'zhpet:get-state';
+}
+
+/** content → popup 响应 */
+export type ZhpetGetStateResponse =
+  | { ok: true; snapshot: ReaderSnapshot }
+  | { ok: false; reason: IneligibleReason | 'not-ready' };
+
+/** 引子策略，一条候选一种（plan §2.3 第 3 步） */
+export type HookStrategy = 'suspense' | 'counterintuitive' | 'unfinished';
+
+/** 引子来源，用于 UI 与文档标注演示/降级状态（AGENTS.md §6 R06） */
+export type HookSource = 'llm' | 'template' | 'fallback';
+
+/** 锚定位置：quote 必须逐字出现在 paragraphIdx 段落的 text 里，由 deterministic.ts 校验 */
+export interface HookAnchor {
+  paragraphIdx: number;
+  quote: string;
+}
+
+/** 引子记录，对应 docs/contracts.md §2.2 的 JSON Schema（P3 落 schema.ts 校验） */
+export interface Hook {
+  schemaVersion: '0.1';
+  /** SHA-256(URL 去掉 query) 前 16 位小写 hex */
+  contentId: string;
+  /** floor(progress * 10)，0..10 */
+  progressBucket: number;
+  strategy: HookStrategy;
+  /** 气泡正文，6..42 字 */
+  text: string;
+  /** 气泡标题，2..18 字，可选 */
+  title?: string;
+  anchor: HookAnchor;
+  source: HookSource;
+  /** 钉版本的模型 id，本地记录，不上送 */
+  model?: string;
+  promptVersion?: string;
+  createdAt: number;
+}
+
+/** hookCache:<contentId>:<bucket> 的值 */
+export interface HookCacheEntry {
+  bucket: number;
+  /** 同一次生成的三条候选 */
+  hooks: Hook[];
+  createdAt: number;
+}
+
+/** 足迹会话，字段沿用 plan §2.4；正文片段不得落盘（X14） */
+export interface FootprintSession {
+  contentId: string;
+  title: string;
+  /** 知乎分区名，如「科技」 */
+  section: string;
+  startTs: number;
+  endTs: number;
+  maxProgress: number;
+  dwellMs: number;
+  paragraphsRead: number;
+}
+
+/** footprints:YYYY-MM-DD 的值 */
+export interface FootprintDay {
+  /** YYYY-MM-DD，本地时区 */
+  date: string;
+  sessions: FootprintSession[];
+}
+
+/** settings 的值 */
+export interface Settings {
+  /** 演示模式：预录响应 / 种子数据必须在 UI 标注（R06） */
+  demoMode: boolean;
+  /** 桌宠总开关，用户可一键关闭（R02） */
+  petEnabled: boolean;
+  /** 首次告知卡「不再显示」已勾选 */
+  noticeAcked: boolean;
+  /** 契约版本，用于迁移判定 */
+  schemaVersion: '0.1';
+}
+
+/** storage key 集合（docs/contracts.md §3）。P1 只定名，不实现写入。 */
+export type FootprintDayKey = `footprints:${string}`;
+export type HookCacheKey = `hookCache:${string}:${number}`;
+export type StorageKey = 'settings' | 'sessionId' | FootprintDayKey | HookCacheKey;
