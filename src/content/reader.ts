@@ -1,0 +1,503 @@
+/**
+ * 正文切段 + 阅读进度 + 阅读节奏（plan.md §2.1；契约见 docs/contracts.md §1）。
+ *
+ * 分工约束（docs/p1-division.md §2.2）：本文件只属于成员 B；DOM 生命周期（SPA 切换、实例销毁时机）
+ * 归 index.ts。本文件 MUST NOT 监听 popstate / pushState，否则会与 A 的实例管理重复计数。
+ *
+ * 性能铁律（AGENTS.md §7 E01）：scroll 回调只读 scrollY；scrollHeight / 段落 top 只在解析时与
+ * ResizeObserver 触发的帧里读，绝不在滚动回调里读几何属性（强制同步布局）。
+ */
+import type { AnomalyKind, Paragraph, ReaderHandle, ReaderSnapshot } from '../shared/types';
+import {
+  CONTENT_CONTAINER_SELECTORS,
+  MIN_PARAGRAPHS,
+  NOISE_CONTAINER_SELECTORS,
+  PARAGRAPH_SELECTOR,
+  TITLE_SELECTORS,
+  judgeEligibility,
+} from './selectors';
+
+/** 有效段落下限：短于此长度的 <p> 多为图片说明、空行占位（plan.md §2.1） */
+export const MIN_PARAGRAPH_CHARS = 20;
+/** 速率滑动窗口 */
+export const RATE_WINDOW_MS = 15_000;
+/** 极快阈值：折算 >2000 字/分，疑似划水（plan.md §2.1） */
+export const FAST_CHARS_PER_MIN = 2000;
+/** 反复回看阈值：同段落重复进入 ≥3 次 */
+export const REVISIT_THRESHOLD = 3;
+/** IntersectionObserver 的「算读过」门槛 */
+const READ_LINE_RATIO = 0.25;
+/** 滚动到底判定，留 0.5% 余量吸收亚像素误差（1-4 允许 ±1%） */
+const BOTTOM_EPSILON = 0.995;
+/** 进度加权：滚动比例 0.6 + 已读字符 0.4。纯滚动会漏掉「内容很短但已读完」，纯字符会在长段落后半截失真 */
+const SCROLL_WEIGHT = 0.6;
+const READ_WEIGHT = 0.4;
+
+// ---------------------------------------------------------------------------
+// 纯函数层：可离线单测，无 DOM、无随机、无时间依赖
+// ---------------------------------------------------------------------------
+
+/** 折叠连续空白并 trim：知乎正文里大量 &nbsp; 与换行，不折叠会让 chars 口径漂移 */
+export function normalizeText(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+export interface ParagraphCandidate {
+  text: string;
+  top: number;
+}
+
+/** 由候选文本构造段落数组：过滤过短段落，重排 idx，chars 与 text.length 严格一致 */
+export function buildParagraphs(candidates: readonly ParagraphCandidate[]): Paragraph[] {
+  const paragraphs: Paragraph[] = [];
+  for (const candidate of candidates) {
+    const text = normalizeText(candidate.text);
+    if (text.length < MIN_PARAGRAPH_CHARS) continue;
+    paragraphs.push({
+      idx: paragraphs.length,
+      text,
+      chars: text.length,
+      top: Math.round(candidate.top),
+    });
+  }
+  return paragraphs;
+}
+
+export function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return value;
+}
+
+export interface ProgressInput {
+  totalChars: number;
+  /** 已读字符（单调高水位，回看不清零） */
+  charsPassed: number;
+  scrollRatio: number;
+}
+
+/**
+ * 进度 p ∈ [0,1]（验收 1-4）。
+ * 底部单独判：滚到底就是读完了，不必等最后几段完全滚出视口，否则永远差几个百分点。
+ */
+export function computeProgress(input: ProgressInput): number {
+  const scroll = clamp01(input.scrollRatio);
+  if (scroll >= BOTTOM_EPSILON) return 1;
+  if (input.totalChars <= 0) return scroll;
+
+  const read = clamp01(input.charsPassed / input.totalChars);
+  return clamp01(SCROLL_WEIGHT * scroll + READ_WEIGHT * read);
+}
+
+export interface RateSample {
+  ts: number;
+  /** 该时刻的累计已读字符 */
+  chars: number;
+}
+
+/**
+ * 15s 滑动窗口字符/秒（保留 1 位小数）。
+ * 窗口未满时按实际经过时长折算，避免刚进页面就被算成「极慢」。
+ */
+export function computeCharsPerSec(
+  samples: readonly RateSample[],
+  now: number,
+  windowMs: number = RATE_WINDOW_MS,
+): number {
+  if (samples.length === 0) return 0;
+
+  const latest = samples[samples.length - 1];
+  let baseline = samples[0];
+  for (const sample of samples) {
+    if (sample.ts <= now - windowMs) baseline = sample;
+    else break;
+  }
+
+  const elapsedMs = now - baseline.ts;
+  if (elapsedMs < 1000) return 0;
+
+  const delta = Math.max(0, latest.chars - baseline.chars);
+  return Math.round((delta / (elapsedMs / 1000)) * 10) / 10;
+}
+
+export interface AnomalyInput {
+  charsPerSec: number;
+  /** 距上次已读字符增长过去的时长 */
+  stagnantMs: number;
+  /** 单段落最多被重复进入的次数 */
+  maxReenterCount: number;
+  /** 观察总时长，用于压掉开场误判 */
+  observedMs: number;
+}
+
+/**
+ * 阅读节奏异常（plan.md §2.1）。三者互斥，优先级 revisit > fast > slow（docs/contracts.md §1.3）。
+ * 停滞必须满一个完整窗口才判，否则打开页面那几百毫秒就会被标成 slow。
+ */
+export function detectAnomaly(input: AnomalyInput): AnomalyKind | null {
+  if (input.maxReenterCount >= REVISIT_THRESHOLD) return 'revisit';
+  if (input.charsPerSec * 60 > FAST_CHARS_PER_MIN) return 'fast';
+  if (input.observedMs >= RATE_WINDOW_MS && input.stagnantMs >= RATE_WINDOW_MS) return 'slow';
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// DOM 层：只在解析时与 ResizeObserver 帧里读几何
+// ---------------------------------------------------------------------------
+
+export interface ExtractedContent {
+  paragraphs: Paragraph[];
+  /** 与 paragraphs 一一对应，供 IntersectionObserver observe */
+  elements: HTMLElement[];
+  degraded: boolean;
+}
+
+function readScrollOffset(doc: Document): number {
+  const win = doc.defaultView;
+  return win ? win.scrollY : 0;
+}
+
+function readHref(doc: Document): string {
+  const href = doc.location?.href;
+  return typeof href === 'string' ? href : '';
+}
+
+function readTitle(doc: Document): string {
+  for (const selector of TITLE_SELECTORS) {
+    let node: Element | null = null;
+    try {
+      node = doc.querySelector(selector);
+    } catch {
+      node = null;
+    }
+    const text = normalizeText(node?.textContent ?? '');
+    if (text.length > 0) return text;
+  }
+  return normalizeText(doc.title ?? '');
+}
+
+function isInNoiseContainer(el: Element): boolean {
+  return NOISE_CONTAINER_SELECTORS.some((selector) => {
+    try {
+      return el.closest(selector) !== null;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function collectParagraphs(
+  roots: readonly Element[],
+  scrollOffset: number,
+): { paragraphs: Paragraph[]; elements: HTMLElement[] } {
+  const seen = new Set<Element>();
+  const candidates: ParagraphCandidate[] = [];
+  const elements: HTMLElement[] = [];
+
+  for (const root of roots) {
+    let nodes: Element[] = [];
+    try {
+      nodes = Array.from(root.querySelectorAll(PARAGRAPH_SELECTOR));
+    } catch {
+      nodes = [];
+    }
+
+    for (const node of nodes) {
+      // 同一段落可能同时落在 .RichText 与 [class*="RichText"] 里，按节点身份去重
+      if (seen.has(node)) continue;
+      seen.add(node);
+      if (isInNoiseContainer(node)) continue;
+
+      const text = normalizeText(node.textContent ?? '');
+      if (text.length < MIN_PARAGRAPH_CHARS) continue;
+
+      const rect = node.getBoundingClientRect();
+      candidates.push({ text, top: rect.top + scrollOffset });
+      elements.push(node as HTMLElement);
+    }
+  }
+
+  return { paragraphs: buildParagraphs(candidates), elements };
+}
+
+/**
+ * 候选链 → 首个能切出足够段落的容器；全落空降级 document.body 并打日志（E05，验收 1-8）。
+ * 降级只影响正文范围，MUST NOT 抛错或改动页面。
+ */
+export function extractContent(doc: Document): ExtractedContent {
+  const scrollOffset = readScrollOffset(doc);
+
+  for (const selector of CONTENT_CONTAINER_SELECTORS) {
+    let matched: Element[] = [];
+    try {
+      matched = Array.from(doc.querySelectorAll(selector));
+    } catch {
+      matched = [];
+    }
+    if (matched.length === 0) continue;
+
+    // 丢掉被其它命中节点包含的容器，否则父子容器会把同一批 <p> 数两遍
+    const outer = matched.filter(
+      (el) => !matched.some((other) => other !== el && other.contains(el)),
+    );
+    const collected = collectParagraphs(outer, scrollOffset);
+    if (collected.paragraphs.length >= MIN_PARAGRAPHS) {
+      return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: false };
+    }
+  }
+
+  const body = doc.body;
+  if (!body) return { paragraphs: [], elements: [], degraded: true };
+
+  console.warn('[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大');
+  const collected = collectParagraphs([body], scrollOffset);
+  return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: true };
+}
+
+// ---------------------------------------------------------------------------
+// 句柄
+// ---------------------------------------------------------------------------
+
+export interface CreateReaderOptions {
+  doc: Document;
+  /** 由页面实例创建并统一 abort；abort 等价于 destroy */
+  signal: AbortSignal;
+  onUpdate?: (snapshot: ReaderSnapshot) => void;
+}
+
+function clock(): number {
+  return Date.now();
+}
+
+export function createReader(options: CreateReaderOptions): ReaderHandle {
+  const { doc, signal, onUpdate } = options;
+  const win = doc.defaultView;
+
+  const url = readHref(doc);
+  const title = readTitle(doc);
+  const { paragraphs, elements } = extractContent(doc);
+  const totalChars = paragraphs.reduce((sum, paragraph) => sum + paragraph.chars, 0);
+  const verdict = judgeEligibility(paragraphs);
+
+  let destroyed = signal.aborted;
+  let progress = 0;
+  let charsRead = 0;
+  let charsPerSec = 0;
+  let anomaly: AnomalyKind | null = null;
+  let maxReenterCount = 0;
+
+  const startedAt = clock();
+  let lastGrowthTs = startedAt;
+
+  const passed = new Set<number>();
+  const reading = new Set<number>();
+  const reenterCount = new Map<number, number>();
+  const indexOf = new Map<Element, number>();
+  const samples: RateSample[] = [{ ts: startedAt, chars: 0 }];
+
+  let docHeight = 0;
+  let viewportHeight = 0;
+  let pendingFrame = 0;
+  let ticking = false;
+
+  const own = new AbortController();
+  let io: IntersectionObserver | null = null;
+  let ro: ResizeObserver | null = null;
+
+  function measure(): void {
+    const root = doc.scrollingElement ?? doc.documentElement;
+    docHeight = root ? root.scrollHeight : 0;
+    viewportHeight = win ? win.innerHeight : 0;
+  }
+
+  /**
+   * 不可滚动（内容比视口还短）时返回 0 而不是 1：宁可进度偏低，也不能让长文在首帧就跳到 100%
+   * （1-4 要求顶部 0%±1%）。这类页面由 charsRead 分量兜底。
+   */
+  function currentScrollRatio(): number {
+    const scrollable = docHeight - viewportHeight;
+    if (scrollable <= 0) return 0;
+    const scrollTop = win ? win.scrollY : 0;
+    return clamp01(scrollTop / scrollable);
+  }
+
+  function schedule(fn: () => void): number {
+    if (win && typeof win.requestAnimationFrame === 'function') {
+      return win.requestAnimationFrame(fn);
+    }
+    fn();
+    return 0;
+  }
+
+  function refreshDerived(): void {
+    const now = clock();
+    charsPerSec = computeCharsPerSec(samples, now);
+    anomaly = detectAnomaly({
+      charsPerSec,
+      stagnantMs: now - lastGrowthTs,
+      maxReenterCount,
+      observedMs: now - startedAt,
+    });
+  }
+
+  function getSnapshot(): ReaderSnapshot {
+    refreshDerived();
+    const snapshot: ReaderSnapshot = {
+      url,
+      title,
+      paragraphCount: paragraphs.length,
+      totalChars,
+      progress,
+      charsPerSec,
+      anomaly,
+      eligible: verdict.eligible,
+    };
+    // 契约要求 eligible === false 时 reason 必存在；反向不写空字段，保持快照干净
+    if (!verdict.eligible && verdict.reason) snapshot.reason = verdict.reason;
+    return snapshot;
+  }
+
+  function emit(): void {
+    if (destroyed || !onUpdate) return;
+    onUpdate(getSnapshot());
+  }
+
+  function sumPassedChars(): number {
+    let sum = 0;
+    for (const idx of passed) sum += paragraphs[idx]?.chars ?? 0;
+    return sum;
+  }
+
+  function syncCharsRead(): void {
+    const seen = sumPassedChars();
+    if (seen <= charsRead) return;
+
+    charsRead = seen;
+    const now = clock();
+    lastGrowthTs = now;
+    samples.push({ ts: now, chars: charsRead });
+
+    // 只保留窗口内样本 + 一条基线，避免长时间阅读把数组撑大
+    const cutoff = now - RATE_WINDOW_MS;
+    while (samples.length > 2 && samples[1].ts <= cutoff) samples.shift();
+  }
+
+  function refreshTops(): void {
+    const offset = win ? win.scrollY : 0;
+    for (let i = 0; i < elements.length; i += 1) {
+      const rect = elements[i].getBoundingClientRect();
+      paragraphs[i].top = Math.round(rect.top + offset);
+    }
+  }
+
+  function recompute(): void {
+    if (destroyed) return;
+    const next = computeProgress({ totalChars, charsPassed: charsRead, scrollRatio: currentScrollRatio() });
+    // 单调非减：回看时滚动比例会掉，进度不允许跟着掉（1-4）
+    progress = Math.max(progress, next);
+    refreshDerived();
+    emit();
+  }
+
+  function handleEntries(entries: IntersectionObserverEntry[]): void {
+    if (destroyed) return;
+
+    let grew = false;
+    for (const entry of entries) {
+      const idx = indexOf.get(entry.target);
+      if (idx === undefined) continue;
+
+      const aboveViewport = entry.boundingClientRect.bottom <= 0;
+      if (aboveViewport !== passed.has(idx)) {
+        if (aboveViewport) passed.add(idx);
+        else passed.delete(idx);
+        grew = true;
+      }
+
+      const nowReading = entry.intersectionRatio >= READ_LINE_RATIO;
+      if (nowReading && !reading.has(idx)) {
+        reading.add(idx);
+        const count = (reenterCount.get(idx) ?? 0) + 1;
+        reenterCount.set(idx, count);
+        if (count > maxReenterCount) maxReenterCount = count;
+      } else if (!nowReading) {
+        reading.delete(idx);
+      }
+    }
+
+    if (grew) syncCharsRead();
+    recompute();
+  }
+
+  function onScroll(): void {
+    if (destroyed || ticking) return;
+    ticking = true;
+    pendingFrame = schedule(() => {
+      ticking = false;
+      recompute();
+    });
+  }
+
+  function bind(): void {
+    measure();
+
+    if (typeof IntersectionObserver === 'function' && elements.length > 0) {
+      io = new IntersectionObserver(handleEntries, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+      elements.forEach((el, idx) => {
+        indexOf.set(el, idx);
+        io?.observe(el);
+      });
+    }
+
+    if (typeof ResizeObserver === 'function' && doc.documentElement) {
+      ro = new ResizeObserver(() => {
+        // 几何只在帧里读，且不在滚动回调里读（E01）
+        schedule(() => {
+          if (destroyed) return;
+          measure();
+          refreshTops();
+          recompute();
+        });
+      });
+      ro.observe(doc.documentElement);
+    }
+
+    if (win) win.addEventListener('scroll', onScroll, { passive: true, signal: own.signal });
+
+    signal.addEventListener('abort', destroy, { once: true });
+
+    // 首帧再量一次：创建时常有图片未撑开，scrollHeight 偏小会让进度虚高
+    pendingFrame = schedule(() => {
+      if (destroyed) return;
+      measure();
+      recompute();
+    });
+  }
+
+  function destroy(): void {
+    if (destroyed) return;
+    destroyed = true;
+
+    if (io) {
+      io.disconnect();
+      io = null;
+    }
+    if (ro) {
+      ro.disconnect();
+      ro = null;
+    }
+    if (pendingFrame && win && typeof win.cancelAnimationFrame === 'function') {
+      win.cancelAnimationFrame(pendingFrame);
+    }
+    pendingFrame = 0;
+
+    own.abort();
+    signal.removeEventListener('abort', destroy);
+  }
+
+  // 白名单外的页面没有段落可看；不建 observer，句柄仍可读快照，由调用方决定卸载
+  if (verdict.eligible && !destroyed) bind();
+
+  return { getSnapshot, destroy };
+}
