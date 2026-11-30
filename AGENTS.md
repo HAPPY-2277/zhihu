@@ -83,7 +83,9 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 |---|---|---|
 | `manifest.json` | MV3 清单 | permissions MUST 含 `webNavigation`、`storage`；注入范围仅回答页与专栏页 |
 | `vite.content.config.ts` | content 构建链 | MUST `build.lib` + `format:'iife'`，单文件 |
-| `vite.dashboard.config.ts` | dashboard 构建链 | 普通应用构建 |
+| `vite.background.config.ts` | background service worker 构建链 | 同为 IIFE 单文件，避免 MV3 对 ESM 入口的限制 |
+| `vite.dashboard.config.ts` | dashboard + popup 构建链 | 普通应用构建，`root:'src'` |
+| `scripts/copy-manifest.mjs` | 构建后把根 manifest 拷进 `dist/` | `dist/` 才是可加载的扩展根 |
 | `src/content/index.ts` | 注入入口、幂等挂载、SPA 生命周期 | E02–E04 |
 | `src/content/host.ts` | Shadow DOM 宿主 `#zhpet-host` | E02 |
 | `src/content/selectors.ts` | 全部选择器的唯一存放处 | E05 |
@@ -93,6 +95,8 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/hook.ts` | 引子请求、缓存、降级 | E08–E09 |
 | `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理 | E10–E11 |
 | `src/shared/schema.ts` | 引子 JSON Schema + 版本号 | E08 |
+| `src/shared/types.ts` | P1 正文数据类型与 `ReaderSnapshot` 契约（A 建占位，B 定稿） | 1-2、1-8 |
+| `src/shared/messages.ts` | content / background / popup 消息常量与类型 | 单一来源，popup 只读快照 |
 | `src/shared/deterministic.ts` | 纯函数层：锚定 / 剧透 / 去重 / 长度 | E07 |
 | `src/shared/storage.ts` | 分 key 存储、批量 flush | E10 |
 | `src/dashboard/` | 足迹宇宙（React + Three.js） | E13 |
@@ -106,12 +110,14 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 
 ```bash
 npm run dev              # dashboard 开发预览；content 走 watch 构建 + 手动重载扩展
-npm run build:content    # → dist/content.js（IIFE 单文件）
-npm run build:dashboard  # → dist/dashboard/
+npm run build:content    # → dist/content.js + dist/background.js（IIFE 单文件）+ 拷 manifest
+npm run build:dashboard  # → dist/dashboard/、dist/popup/
 npm run build            # 两条链顺序执行，产出可加载的 dist/
 npm run typecheck        # tsc --noEmit
 npm test                 # 纯函数层单测（离线、不联网、不需密钥）
 ```
+
+实测（2026-11-30，P1）：`dist/content.js` 1.43 KB、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。
 
 构建禁令：
 
