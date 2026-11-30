@@ -1,0 +1,591 @@
+{
+  "meta": {
+    "startedAt": "2026-11-30T03:42:47.294Z",
+    "chrome": "158",
+    "ext": "D:\\zhihu\\dist",
+    "answer": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246",
+    "zhuanlan": "https://zhuanlan.zhihu.com/p/20635074"
+  },
+  "hostCount": [
+    {
+      "phase": "baseline-no-ext",
+      "count": 0,
+      "url": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246"
+    },
+    {
+      "phase": "answer-with-ext",
+      "count": 1,
+      "url": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246"
+    }
+  ],
+  "bodyStyle": {
+    "baseline": {
+      "font-family": "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", \"PingFang SC\", \"Microsoft YaHei\", \"Source Han Sans SC\", \"Noto Sans CJK SC\", \"WenQuanYi Micro Hei\", \"MiSans L3\", \"Segoe UI\", sans-serif",
+      "font-size": "15px",
+      "line-height": "normal",
+      "color": "rgb(25, 27, 31)",
+      "background-color": "rgb(244, 246, 249)",
+      "margin-top": "0px",
+      "margin-right": "0px",
+      "margin-bottom": "0px",
+      "margin-left": "0px",
+      "padding-top": "0px",
+      "padding-right": "0px",
+      "padding-bottom": "0px",
+      "padding-left": "0px",
+      "display": "block",
+      "position": "static",
+      "width": "1336.8px",
+      "box-sizing": "content-box",
+      "overflow-x": "auto",
+      "overflow-y": "auto",
+      "__hostCount": 0
+    },
+    "after": {
+      "font-family": "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", \"PingFang SC\", \"Microsoft YaHei\", \"Source Han Sans SC\", \"Noto Sans CJK SC\", \"WenQuanYi Micro Hei\", \"MiSans L3\", \"Segoe UI\", sans-serif",
+      "font-size": "15px",
+      "line-height": "normal",
+      "color": "rgb(25, 27, 31)",
+      "background-color": "rgb(244, 246, 249)",
+      "margin-top": "0px",
+      "margin-right": "0px",
+      "margin-bottom": "0px",
+      "margin-left": "0px",
+      "padding-top": "0px",
+      "padding-right": "0px",
+      "padding-bottom": "0px",
+      "padding-left": "0px",
+      "display": "block",
+      "position": "static",
+      "width": "1336.8px",
+      "box-sizing": "content-box",
+      "overflow-x": "auto",
+      "overflow-y": "auto",
+      "__hostCount": 1
+    },
+    "diff": []
+  },
+  "spa": [
+    {
+      "i": 1,
+      "url": "/question/15699983358/answer/2009216322739917251",
+      "count": 1
+    },
+    {
+      "i": 2,
+      "url": "/question/15699983358/answer/2009216322739917252",
+      "count": 1
+    },
+    {
+      "i": 3,
+      "url": "/question/15699983358/answer/2009216322739917253",
+      "count": 1
+    },
+    {
+      "i": 4,
+      "url": "/question/15699983358/answer/2009216322739917254",
+      "count": 1
+    },
+    {
+      "i": 5,
+      "url": "/question/15699983358/answer/2009216322739917255",
+      "count": 1
+    },
+    {
+      "i": "off-answer",
+      "url": "/question/15699983358",
+      "count": 0
+    },
+    {
+      "i": "back-to-answer",
+      "url": "/question/15699983358/answer/2009216322739917246",
+      "count": 1
+    }
+  ],
+  "longtasks": {
+    "baseline": {
+      "count": 7,
+      "max": 310,
+      "all": [
+        66,
+        159,
+        202,
+        76,
+        204,
+        77,
+        310
+      ],
+      "err": null,
+      "scrollMax": 1065.5999755859375
+    },
+    "withExt": {
+      "count": 0,
+      "max": 0,
+      "all": [],
+      "err": null,
+      "scrollMax": 1065.5999755859375
+    }
+  },
+  "popup": {
+    "status": "未就绪",
+    "statusState": "not-ready",
+    "message": "阅读器未就绪：A 侧注入已运行，等待 B 的 reader 合流后显示实时数值。",
+    "hidden": false,
+    "title": "—",
+    "url": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246"
+  },
+  "pages": {
+    "answer": {
+      "host": {
+        "id": "zhpet-host",
+        "parent": "HTML",
+        "shadow": true,
+        "children": 2,
+        "rect": {
+          "x": 1312.800048828125,
+          "y": 692,
+          "w": 0,
+          "h": 0
+        },
+        "pointerEvents": "none"
+      },
+      "hostStyle": {
+        "position": "fixed",
+        "zIndex": "2147483647",
+        "display": "block",
+        "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    "zhuanlan": {
+      "hostCount": 1,
+      "url": "https://zhuanlan.zhihu.com/p/20635074"
+    },
+    "nonTarget": {
+      "hostCount": 0,
+      "url": "https://www.zhihu.com/signin?next=%2F"
+    }
+  },
+  "errors": [
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "security",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "javascript",
+      "text": "Access to XMLHttpRequest at 'https://118.89.204.198/resolv?host=www.zhihu.com&os_type=web' from origin 'https://www.zhihu.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "console",
+      "level": "error",
+      "text": "pc_answer_feed 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (http"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_down_sticky 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdDa"
+    },
+    {
+      "phase": "baseline-no-ext",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_up 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (https"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "javascript",
+      "text": "Access to XMLHttpRequest at 'https://118.89.204.198/resolv?host=www.zhihu.com&os_type=web' from origin 'https://www.zhihu.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "security",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "console",
+      "level": "error",
+      "text": "pc_answer_feed 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (http"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_up 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (https"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_down_sticky 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdDa"
+    },
+    {
+      "phase": "longtask-baseline",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "javascript",
+      "text": "Access to XMLHttpRequest at 'https://118.89.204.198/resolv?host=www.zhihu.com&os_type=web' from origin 'https://www.zhihu.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "security",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_up 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (https"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "console",
+      "level": "error",
+      "text": "pc_answer_feed 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (http"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "console",
+      "level": "error",
+      "text": "new_answer_down_sticky 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdDa"
+    },
+    {
+      "phase": "answer-with-ext",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: the server responded with a status of 400 ()"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "security",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "javascript",
+      "text": "Access to XMLHttpRequest at 'https://118.89.204.198/resolv?host=www.zhihu.com&os_type=web' from origin 'https://zhuanlan.zhihu.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "console",
+      "level": "error",
+      "text": "pc_article_bottom 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (h"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "console",
+      "level": "error",
+      "text": "new_article_right 加载三方广告失败（8000ms 内未返回或异常）: ylh GDTError: 未知网络错误\n    at lr.loadNativeAdData (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59431)\n    at async hr.execute (https://qzs.gdtimg.com/union/res/pc/ylh-pc-ad-sdk.v1.36.36.js:17:59848)\n    at async Proxy.loadNativeAdData (h"
+    },
+    {
+      "phase": "zhuanlan",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "javascript",
+      "text": "Access to XMLHttpRequest at 'https://118.89.204.198/resolv?host=www.zhihu.com&os_type=web' from origin 'https://www.zhihu.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "network",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "non-target",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "non-target",
+      "type": "console",
+      "level": "warning",
+      "text": "MMKV not available, fallback"
+    },
+    {
+      "phase": "non-target",
+      "type": "log",
+      "level": "error",
+      "source": "violation",
+      "text": "Permissions policy violation: unload is not allowed in this document."
+    }
+  ],
+  "errorPhases": {
+    "baseline-no-ext": 13,
+    "longtask-baseline": 13,
+    "answer-with-ext": 13,
+    "zhuanlan": 14,
+    "non-target": 9
+  },
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi"
+}

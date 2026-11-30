@@ -1,0 +1,24 @@
+{
+  "baseline": {
+    "count": 7,
+    "max": 310,
+    "all": [
+      66,
+      159,
+      202,
+      76,
+      204,
+      77,
+      310
+    ],
+    "err": null,
+    "scrollMax": 1065.5999755859375
+  },
+  "withExt": {
+    "count": 0,
+    "max": 0,
+    "all": [],
+    "err": null,
+    "scrollMax": 1065.5999755859375
+  }
+}
