@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>看山伴读 · 调试面板</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>看山伴读 · P1 调试</h1>
+        <span id="status" class="status">读取中…</span>
+      </header>
+
+      <p id="message" class="message" hidden></p>
+
+      <dl class="grid">
+        <div class="row">
+          <dt>标题</dt>
+          <dd id="title">—</dd>
+        </div>
+        <div class="row">
+          <dt>总字数</dt>
+          <dd id="total-chars">—</dd>
+        </div>
+        <div class="row">
+          <dt>进度</dt>
+          <dd id="progress">—</dd>
+        </div>
+        <div class="row">
+          <dt>速率</dt>
+          <dd id="chars-per-sec">—</dd>
+        </div>
+        <div class="row">
+          <dt>段落数</dt>
+          <dd id="paragraph-count">—</dd>
+        </div>
+      </dl>
+
+      <footer>
+        <span id="url" class="url">—</span>
+        <span id="updated" class="updated"></span>
+      </footer>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

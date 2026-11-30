@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "看山伴读",
+  "version": "0.1.0",
+  "description": "在知乎长文读到一半时，让刘看山递一个不剧透的引子。",
+  "minimum_chrome_version": "120",
+  "permissions": ["webNavigation", "storage"],
+  "host_permissions": [
+    "https://www.zhihu.com/question/*",
+    "https://zhuanlan.zhihu.com/p/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "看山伴读",
+    "default_popup": "popup/index.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.zhihu.com/question/*/answer/*",
+        "https://zhuanlan.zhihu.com/p/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

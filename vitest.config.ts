@@ -1,0 +1,20 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+    // B 的单测在 P1 中段才落盘；空跑不阻塞 T1-1 的脚本验收，覆盖率门禁仍由 test:coverage 把关。
+    passWithNoTests: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/shared/**/*.ts', 'src/content/selectors.ts'],
+      thresholds: {
+        lines: 90,
+        functions: 90,
+        statements: 90,
+        branches: 85,
+      },
+    },
+  },
+});

@@ -1,0 +1,133 @@
+// popup 调试面板：只读 content 快照，250ms 轮询，关闭即停（页面卸载自然停止）。
+import { MSG_GET_STATE, type GetStateResponse } from '../shared/messages';
+
+const POLL_INTERVAL_MS = 250;
+
+function el(id: string): HTMLElement {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`missing popup element: ${id}`);
+  return node;
+}
+
+const statusEl = el('status');
+const messageEl = el('message');
+const titleEl = el('title');
+const totalCharsEl = el('total-chars');
+const progressEl = el('progress');
+const charsPerSecEl = el('chars-per-sec');
+const paragraphCountEl = el('paragraph-count');
+const urlEl = el('url');
+const updatedEl = el('updated');
+
+const REASON_TEXT: Record<string, string> = {
+  unsupported: '当前页不适用：只回答页和专栏页生效。',
+  short: '正文过短：有效段落 <3 或总字数 <800，按约定不注入。',
+  'no-content': '没有找到正文，已降级但不显示桌宠。',
+  'not-ready': '阅读器未就绪：A 侧注入已运行，等待 B 的 reader 合流后显示实时数值。',
+};
+
+function isGetStateResponse(value: unknown): value is GetStateResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as { ok?: unknown; reason?: unknown; snapshot?: unknown };
+  if (candidate.ok === true) {
+    return typeof candidate.snapshot === 'object' && candidate.snapshot !== null;
+  }
+  return candidate.ok === false && typeof candidate.reason === 'string';
+}
+
+function setStatus(text: string, state: 'ok' | 'not-ready' | 'unsupported'): void {
+  statusEl.textContent = text;
+  statusEl.dataset.state = state;
+}
+
+function setMessage(text: string | null): void {
+  if (text) {
+    messageEl.textContent = text;
+    messageEl.hidden = false;
+  } else {
+    messageEl.textContent = '';
+    messageEl.hidden = true;
+  }
+}
+
+function setValues(values: {
+  title?: string;
+  totalChars?: number;
+  progress?: number;
+  charsPerSec?: number;
+  paragraphCount?: number;
+}): void {
+  titleEl.textContent = values.title ?? '—';
+  totalCharsEl.textContent = values.totalChars === undefined ? '—' : String(values.totalChars);
+  progressEl.textContent =
+    values.progress === undefined ? '—' : `${(values.progress * 100).toFixed(1)}%`;
+  charsPerSecEl.textContent =
+    values.charsPerSec === undefined ? '—' : `${values.charsPerSec.toFixed(1)} 字/秒`;
+  paragraphCountEl.textContent =
+    values.paragraphCount === undefined ? '—' : String(values.paragraphCount);
+}
+
+function showUnavailable(status: string, message: string): void {
+  setStatus(status, 'unsupported');
+  setMessage(message);
+  setValues({});
+}
+
+async function tick(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab?.id) {
+    showUnavailable('无法读取标签页', '请先打开知乎回答页或专栏页，再点开扩展。');
+    return;
+  }
+
+  urlEl.textContent = tab.url ?? '（无权限读取地址）';
+
+  let response: unknown;
+  try {
+    response = await chrome.tabs.sendMessage(tab.id, { type: MSG_GET_STATE });
+  } catch {
+    showUnavailable('当前页不适用', '内容脚本未注入：只有知乎回答页 / 专栏页会加载。');
+    return;
+  }
+
+  if (!isGetStateResponse(response)) {
+    showUnavailable('响应异常', 'content 返回了无法识别的数据，请查看控制台。');
+    return;
+  }
+
+  if (!response.ok) {
+    const state = response.reason === 'not-ready' ? 'not-ready' : 'unsupported';
+    setStatus(response.reason === 'not-ready' ? '未就绪' : '不适用', state);
+    setMessage(REASON_TEXT[response.reason] ?? `未注入：${response.reason}`);
+    setValues({});
+    updatedEl.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    return;
+  }
+
+  setStatus('运行中', 'ok');
+  setMessage(null);
+  setValues({
+    title: response.snapshot.title,
+    totalChars: response.snapshot.totalChars,
+    progress: response.snapshot.progress,
+    charsPerSec: response.snapshot.charsPerSec,
+    paragraphCount: response.snapshot.paragraphCount,
+  });
+  updatedEl.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+let busy = false;
+async function safeTick(): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    await tick();
+  } catch {
+    showUnavailable('读取失败', '无法读取当前页状态，请刷新后重试。');
+  } finally {
+    busy = false;
+  }
+}
+
+void safeTick();
+window.setInterval(() => void safeTick(), POLL_INTERVAL_MS);

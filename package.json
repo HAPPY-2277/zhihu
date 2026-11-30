@@ -1,0 +1,24 @@
+{
+  "name": "zhihu-kanshan-companion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "看山伴读：知乎长文阅读陪伴 Chrome 扩展",
+  "scripts": {
+    "dev": "vite --config vite.dashboard.config.ts",
+    "build:content": "vite build --config vite.content.config.ts && vite build --config vite.background.config.ts && node scripts/copy-manifest.mjs",
+    "build:dashboard": "vite build --config vite.dashboard.config.ts",
+    "build": "npm run build:content && npm run build:dashboard",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
