@@ -9,12 +9,15 @@
  */
 import type { AnomalyKind, Paragraph, ReaderHandle, ReaderSnapshot } from '../shared/types';
 import {
+  ANSWER_SCOPE_SELECTOR,
+  ARTICLE_SCOPE_SELECTOR,
   CONTENT_CONTAINER_SELECTORS,
   MIN_PARAGRAPHS,
   NOISE_CONTAINER_SELECTORS,
   PARAGRAPH_SELECTOR,
   TITLE_SELECTORS,
   judgeEligibility,
+  type EligibilityVerdict,
 } from './selectors';
 
 /** 有效段落下限：短于此长度的 <p> 多为图片说明、空行占位（plan.md §2.1） */
@@ -27,6 +30,9 @@ export const FAST_CHARS_PER_MIN = 2000;
 export const REVISIT_THRESHOLD = 3;
 /** IntersectionObserver 的「算读过」门槛 */
 const READ_LINE_RATIO = 0.25;
+/** 正文不足时的重试窗口与间隔（知乎正文异步渲染，见 startExtractRetry） */
+const EXTRACT_RETRY_DEADLINE_MS = 3000;
+const EXTRACT_RETRY_INTERVAL_MS = 200;
 /** 滚动到底判定，留 0.5% 余量吸收亚像素误差（1-4 允许 ±1%） */
 const BOTTOM_EPSILON = 0.995;
 /** 进度加权：滚动比例 0.6 + 已读字符 0.4。纯滚动会漏掉「内容很短但已读完」，纯字符会在长段落后半截失真 */
@@ -61,6 +67,11 @@ export function buildParagraphs(candidates: readonly ParagraphCandidate[]): Para
     });
   }
   return paragraphs;
+}
+
+/** 总字数口径：Σ paragraph.chars，与 buildParagraphs 保持一致，供快照与下限判定共用 */
+export function sumChars(paragraphs: readonly Paragraph[]): number {
+  return paragraphs.reduce((sum, paragraph) => sum + paragraph.chars, 0);
 }
 
 export function clamp01(value: number): number {
@@ -107,8 +118,11 @@ export function computeCharsPerSec(
 ): number {
   if (samples.length === 0) return 0;
 
-  const latest = samples[samples.length - 1];
+  // noUncheckedIndexedAccess 下下标访问是 T | undefined，这里显式收窄，不靠非空断言
+  const latest = samples.at(-1);
   let baseline = samples[0];
+  if (!latest || !baseline) return 0;
+
   for (const sample of samples) {
     if (sample.ts <= now - windowMs) baseline = sample;
     else break;
@@ -208,6 +222,8 @@ function collectParagraphs(
       if (seen.has(node)) continue;
       seen.add(node);
       if (isInNoiseContainer(node)) continue;
+      // 外层块（如 li > p、blockquote > p）不重复计数，只留最内层
+      if (node.querySelector(PARAGRAPH_SELECTOR)) continue;
 
       const text = normalizeText(node.textContent ?? '');
       if (text.length < MIN_PARAGRAPH_CHARS) continue;
@@ -222,35 +238,82 @@ function collectParagraphs(
 }
 
 /**
- * 候选链 → 首个能切出足够段落的容器；全落空降级 document.body 并打日志（E05，验收 1-8）。
- * 降级只影响正文范围，MUST NOT 抛错或改动页面。
+ * 先收窄正文范围：回答页按 URL 里的 answerId 找对应回答卡（data-zop 里带 itemId），
+ * 专栏页取正文容器。找不到范围就退回全文档，让候选链自己兜底。
  */
-export function extractContent(doc: Document): ExtractedContent {
-  const scrollOffset = readScrollOffset(doc);
-
-  for (const selector of CONTENT_CONTAINER_SELECTORS) {
-    let matched: Element[] = [];
+function pickScopeRoots(doc: Document, url: string): Element[] {
+  const answerId = /\/answer\/(\d+)/.exec(url)?.[1];
+  if (answerId) {
+    let items: Element[] = [];
     try {
-      matched = Array.from(doc.querySelectorAll(selector));
+      items = Array.from(doc.querySelectorAll(ANSWER_SCOPE_SELECTOR));
     } catch {
-      matched = [];
+      items = [];
     }
-    if (matched.length === 0) continue;
+    const matched = items.find((el) => (el.getAttribute('data-zop') ?? '').includes(answerId));
+    const chosen = matched ?? items[0];
+    if (chosen) return [chosen];
+  }
 
-    // 丢掉被其它命中节点包含的容器，否则父子容器会把同一批 <p> 数两遍
-    const outer = matched.filter(
-      (el) => !matched.some((other) => other !== el && other.contains(el)),
-    );
-    const collected = collectParagraphs(outer, scrollOffset);
-    if (collected.paragraphs.length >= MIN_PARAGRAPHS) {
-      return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: false };
+  try {
+    const article = doc.querySelector(ARTICLE_SCOPE_SELECTOR);
+    if (article) return [article];
+  } catch {
+    // 选择器失效时走全文档兜底
+  }
+  return [];
+}
+
+export function extractContent(doc: Document, options: { silent?: boolean } = {}): ExtractedContent {
+  const scrollOffset = readScrollOffset(doc);
+  const url = readHref(doc);
+  const scopes = pickScopeRoots(doc, url);
+  // 没有范围就退到全文档：Document 也有 querySelectorAll，行为与原来的全文档候选链一致
+  const roots: readonly Element[] = scopes.length > 0 ? scopes : [doc as unknown as Element];
+
+  // 命中了容器但段落数不够，很可能是正文还在渲染：先把命中结果记下来，别急着降级到 body。
+  // 只有容器一次都没命中，才说明选择器真的失效（1-8）。
+  let hit: { paragraphs: Paragraph[]; elements: HTMLElement[] } | null = null;
+
+  for (const root of roots) {
+    for (const selector of CONTENT_CONTAINER_SELECTORS) {
+      let matched: Element[] = [];
+      try {
+        matched = Array.from(root.querySelectorAll(selector));
+      } catch {
+        matched = [];
+      }
+      if (matched.length === 0) continue;
+
+      // 丢掉被其它命中节点包含的容器，否则父子容器会把同一批 <p> 数两遍
+      const outer = matched.filter(
+        (el) => !matched.some((other) => other !== el && other.contains(el)),
+      );
+      const collected = collectParagraphs(outer, scrollOffset);
+      if (collected.paragraphs.length >= MIN_PARAGRAPHS) {
+        return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: false };
+      }
+      // 空结果（容器查询抛错、或一条正文都没切出来）不算命中，继续往下走
+      if (
+        collected.paragraphs.length > 0 &&
+        (!hit || collected.paragraphs.length > hit.paragraphs.length)
+      ) {
+        hit = collected;
+      }
     }
+  }
+
+  if (hit) {
+    return { paragraphs: hit.paragraphs, elements: hit.elements, degraded: false };
   }
 
   const body = doc.body;
   if (!body) return { paragraphs: [], elements: [], degraded: true };
 
-  console.warn('[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大');
+  // 降级路径在重试期间会被反复调用，只在首次提示，避免 3s 窗口内刷十几条警告
+  if (!options.silent) {
+    console.warn('[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大');
+  }
   const collected = collectParagraphs([body], scrollOffset);
   return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: true };
 }
@@ -276,9 +339,18 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
 
   const url = readHref(doc);
   const title = readTitle(doc);
-  const { paragraphs, elements } = extractContent(doc);
-  const totalChars = paragraphs.reduce((sum, paragraph) => sum + paragraph.chars, 0);
-  const verdict = judgeEligibility(paragraphs);
+  // 知乎正文由前端异步渲染：document_idle 时常常只有骨架，长文会被误判成 short（1-3、1-9）。
+  // 因此解析结果不是一次定终身，短于下限时在 3s 内重试。
+  let extraction = extractContent(doc);
+  let paragraphs = extraction.paragraphs;
+  let elements = extraction.elements;
+  let totalChars = sumChars(paragraphs);
+  // 降级到 body 只是临时值：正文异步渲染时 body 里全是导航/推荐噪声，而噪声往往也能凑够
+  // 段数与字数，一旦据此判定合格就再也不会重新解析（实测回答页拿到 43 段噪声）。
+  let settling = extraction.degraded;
+  let verdict: EligibilityVerdict = settling
+    ? { eligible: false, reason: 'no-content' }
+    : judgeEligibility(paragraphs);
 
   let destroyed = signal.aborted;
   let progress = 0;
@@ -299,6 +371,7 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   let docHeight = 0;
   let viewportHeight = 0;
   let pendingFrame = 0;
+  let retryTimer = 0;
   let ticking = false;
 
   const own = new AbortController();
@@ -372,12 +445,13 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   function recordSamples(): void {
     const now = clock();
     const seen = sumPassedChars();
+    const last = samples.at(-1);
 
     if (seen > charsRead) {
       charsRead = seen;
       lastGrowthTs = now;
       samples.push({ ts: now, chars: charsRead });
-    } else if (now - samples[samples.length - 1].ts >= 1000) {
+    } else if (last && now - last.ts >= 1000) {
       // 没增长也留一条锚点：否则窗口基线会退到几十秒前，速率被长期平均拉低
       samples.push({ ts: now, chars: charsRead });
     }
@@ -385,15 +459,18 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     // 丢掉「窗口起点之前」的所有样本，只留最新一条当基线；再老的基线会把速率摊薄
     const cutoff = now - RATE_WINDOW_MS;
     let drop = 0;
-    while (drop + 1 < samples.length && samples[drop + 1].ts <= cutoff) drop += 1;
+    while (drop + 1 < samples.length && (samples[drop + 1]?.ts ?? Infinity) <= cutoff) drop += 1;
     if (drop > 0) samples.splice(0, drop);
   }
 
   function refreshTops(): void {
     const offset = win ? win.scrollY : 0;
     for (let i = 0; i < elements.length; i += 1) {
-      const rect = elements[i].getBoundingClientRect();
-      paragraphs[i].top = Math.round(rect.top + offset);
+      const el = elements[i];
+      const paragraph = paragraphs[i];
+      if (!el || !paragraph) continue;
+      const rect = el.getBoundingClientRect();
+      paragraph.top = Math.round(rect.top + offset);
     }
   }
 
@@ -481,6 +558,11 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     if (destroyed) return;
     destroyed = true;
 
+    if (retryTimer && win && typeof win.clearTimeout === 'function') {
+      win.clearTimeout(retryTimer);
+    }
+    retryTimer = 0;
+
     if (io) {
       io.disconnect();
       io = null;
@@ -498,8 +580,56 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     signal.removeEventListener('abort', destroy);
   }
 
+  /**
+   * 重试窗口结束：接受当前最好的解析结果（含降级到 body），转入正常绑定。
+   * 窗口只在判定不合格时启用（最多 3s、每 200ms 一次），命中合格即转 bind。
+   */
+  function finalizeExtraction(): void {
+    settling = false;
+    verdict = judgeEligibility(paragraphs);
+    if (verdict.eligible) bind();
+  }
+
+  function startExtractRetry(): void {
+    if (!win || typeof win.setTimeout !== 'function' || typeof win.clearTimeout !== 'function') {
+      finalizeExtraction();
+      return;
+    }
+    const deadline = clock() + EXTRACT_RETRY_DEADLINE_MS;
+
+    const attempt = (): void => {
+      retryTimer = 0;
+      if (destroyed) return;
+
+      const next = extractContent(doc, { silent: true });
+      const gotRealContainer = !next.degraded && next.paragraphs.length >= MIN_PARAGRAPHS;
+
+      if (gotRealContainer || next.paragraphs.length > paragraphs.length) {
+        extraction = next;
+        paragraphs = next.paragraphs;
+        elements = next.elements;
+        totalChars = sumChars(paragraphs);
+        verdict = judgeEligibility(paragraphs);
+      }
+
+      // 只有拿到真容器才立刻绑定；仍是 body 噪声就继续等，窗口到点再认
+      if (gotRealContainer) {
+        settling = false;
+        bind();
+        return;
+      }
+      if (clock() < deadline) retryTimer = win.setTimeout(attempt, EXTRACT_RETRY_INTERVAL_MS);
+      else finalizeExtraction();
+    };
+
+    retryTimer = win.setTimeout(attempt, EXTRACT_RETRY_INTERVAL_MS);
+  }
+
   // 白名单外的页面没有段落可看；不建 observer，句柄仍可读快照，由调用方决定卸载
-  if (verdict.eligible && !destroyed) bind();
+  if (!destroyed) {
+    if (verdict.eligible) bind();
+    else startExtractRetry();
+  }
 
   return { getSnapshot, destroy };
 }

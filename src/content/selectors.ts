@@ -13,8 +13,12 @@ export const CONTENT_CONTAINER_SELECTORS: readonly string[] = [
   '[class*="RichText"]',
 ];
 
-/** 候选容器内的段落节点 */
-export const PARAGRAPH_SELECTOR = 'p';
+/**
+ * 正文块级节点。只取 `p` 会漏掉列表、小标题与代码块：实测一篇专栏文章 9234 字里有 7492 字在 `li`，
+ * 只数 `p` 会少 80%，1-3 的字数偏差直接爆掉。
+ * 组合选择器一次取回，保证文档顺序（段落 idx 顺序依赖它）。
+ */
+export const PARAGRAPH_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, pre, figcaption';
 
 /** 标题候选链，取首个非空文本；全落空回落到 document.title */
 export const TITLE_SELECTORS: readonly string[] = [
@@ -22,6 +26,14 @@ export const TITLE_SELECTORS: readonly string[] = [
   '.Post-Title',
   'h1',
 ];
+
+/**
+ * 正文范围根。回答页同屏常有两三个 .RichText（本回答 + 其它回答 + 推荐），
+ * 全文档取会把别人的回答算进来：实测一篇 121 字的短回答被算成 43 段 3219 字。
+ * 所以先收窄到「当前这条回答 / 这篇文章」，再在范围内找正文。
+ */
+export const ANSWER_SCOPE_SELECTOR = '.AnswerItem, .ContentItem.AnswerItem';
+export const ARTICLE_SCOPE_SELECTOR = '.Post-RichTextContainer, .Post-RichText';
 
 /**
  * 降级到 body 时需要排除的外壳容器。

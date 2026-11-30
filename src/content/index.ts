@@ -1,11 +1,13 @@
 // 注入入口与 SPA 生命周期。E03 幂等、E04 主信号 + 轮询兜底。
 import { HOST_ID, mountHost, type HostHandle } from './host';
+import { createReader } from './reader';
+import { shouldInject } from './selectors';
 import {
   MSG_GET_STATE,
   MSG_NAVIGATION,
   type GetStateResponse,
 } from '../shared/messages';
-import type { ReaderSnapshot } from '../shared/types';
+import type { ReaderHandle } from '../shared/types';
 
 declare global {
   interface Window {
@@ -15,49 +17,47 @@ declare global {
 
 const POLL_INTERVAL_MS = 200;
 
-// 与 docs/plan.md §0.6.3 的注入白名单同源；B 的 shouldInject 合流后改为从 selectors.ts 导入。
-const TARGET_URL_PATTERNS = [
-  /^https:\/\/www\.zhihu\.com\/question\/\d+\/answer\/\d+/,
-  /^https:\/\/zhuanlan\.zhihu\.com\/p\/\d+/,
-];
-
 interface PageInstance {
   url: string;
-  host: HostHandle;
+  /** 正文不足（1-9）时不挂宿主，只留 reader 供 popup 说明原因 */
+  host: HostHandle | null;
   controller: AbortController;
-  // M1 合流后接入 B 的 reader：() => reader.getSnapshot()
-  getSnapshot: (() => ReaderSnapshot) | null;
+  reader: ReaderHandle | null;
 }
 
 let current: PageInstance | null = null;
-
-function isTargetPage(url: string): boolean {
-  return TARGET_URL_PATTERNS.some((pattern) => pattern.test(url));
-}
 
 function mount(url: string): void {
   // E03：重复执行直接退出，保证宿主恒为 1。
   if (document.getElementById(HOST_ID)) return;
 
   const controller = new AbortController();
-  const host = mountHost();
+  const instance: PageInstance = { url, host: null, controller, reader: null };
 
-  // TODO(M1)：import { createReader } from './reader' 后在此创建，
-  // 并把 getSnapshot 指向 reader.getSnapshot；卸载时 controller.abort() 会一并断开 observer。
-  current = { url, host, controller, getSnapshot: null };
+  // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
+  instance.reader = createReader({
+    doc: document,
+    signal: controller.signal,
+    onUpdate: (snapshot) => {
+      if (snapshot.eligible && !instance.host) instance.host = mountHost();
+    },
+  });
+  if (instance.reader.getSnapshot().eligible && !instance.host) instance.host = mountHost();
+
+  current = instance;
 }
 
 function unmount(): void {
   if (!current) return;
   current.controller.abort();
-  current.host.destroy();
+  current.host?.destroy();
   current = null;
 }
 
 function reconcile(): void {
   const url = location.href;
 
-  if (!isTargetPage(url)) {
+  if (!shouldInject(url)) {
     unmount();
     return;
   }
@@ -68,13 +68,12 @@ function reconcile(): void {
 }
 
 function getState(): GetStateResponse {
-  if (!current) {
-    return { ok: false, reason: isTargetPage(location.href) ? 'not-ready' : 'unsupported' };
+  if (!current?.reader) {
+    return { ok: false, reason: shouldInject(location.href) ? 'not-ready' : 'unsupported' };
   }
-  if (!current.getSnapshot) {
-    return { ok: false, reason: 'not-ready' };
-  }
-  return { ok: true, snapshot: current.getSnapshot() };
+  const snapshot = current.reader.getSnapshot();
+  if (!snapshot.eligible) return { ok: false, reason: snapshot.reason ?? 'short' };
+  return { ok: true, snapshot };
 }
 
 // 整页只注册一个消息监听：实例随 SPA 切换重建，监听器不随实例累积。
