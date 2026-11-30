@@ -369,18 +369,24 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     return sum;
   }
 
-  function syncCharsRead(): void {
-    const seen = sumPassedChars();
-    if (seen <= charsRead) return;
-
-    charsRead = seen;
+  function recordSamples(): void {
     const now = clock();
-    lastGrowthTs = now;
-    samples.push({ ts: now, chars: charsRead });
+    const seen = sumPassedChars();
 
-    // 只保留窗口内样本 + 一条基线，避免长时间阅读把数组撑大
+    if (seen > charsRead) {
+      charsRead = seen;
+      lastGrowthTs = now;
+      samples.push({ ts: now, chars: charsRead });
+    } else if (now - samples[samples.length - 1].ts >= 1000) {
+      // 没增长也留一条锚点：否则窗口基线会退到几十秒前，速率被长期平均拉低
+      samples.push({ ts: now, chars: charsRead });
+    }
+
+    // 丢掉「窗口起点之前」的所有样本，只留最新一条当基线；再老的基线会把速率摊薄
     const cutoff = now - RATE_WINDOW_MS;
-    while (samples.length > 2 && samples[1].ts <= cutoff) samples.shift();
+    let drop = 0;
+    while (drop + 1 < samples.length && samples[drop + 1].ts <= cutoff) drop += 1;
+    if (drop > 0) samples.splice(0, drop);
   }
 
   function refreshTops(): void {
@@ -393,6 +399,7 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
 
   function recompute(): void {
     if (destroyed) return;
+    recordSamples();
     const next = computeProgress({ totalChars, charsPassed: charsRead, scrollRatio: currentScrollRatio() });
     // 单调非减：回看时滚动比例会掉，进度不允许跟着掉（1-4）
     progress = Math.max(progress, next);
@@ -403,17 +410,13 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   function handleEntries(entries: IntersectionObserverEntry[]): void {
     if (destroyed) return;
 
-    let grew = false;
     for (const entry of entries) {
       const idx = indexOf.get(entry.target);
       if (idx === undefined) continue;
 
       const aboveViewport = entry.boundingClientRect.bottom <= 0;
-      if (aboveViewport !== passed.has(idx)) {
-        if (aboveViewport) passed.add(idx);
-        else passed.delete(idx);
-        grew = true;
-      }
+      if (aboveViewport) passed.add(idx);
+      else passed.delete(idx);
 
       const nowReading = entry.intersectionRatio >= READ_LINE_RATIO;
       if (nowReading && !reading.has(idx)) {
@@ -426,7 +429,6 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
       }
     }
 
-    if (grew) syncCharsRead();
     recompute();
   }
 
