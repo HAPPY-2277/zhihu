@@ -5,6 +5,7 @@ dist.zip
 
 # 临时文件与日志
 tmp/
+coverage/
 *.log
 .env
 .env.*

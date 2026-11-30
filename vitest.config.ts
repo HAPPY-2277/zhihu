@@ -8,7 +8,11 @@ export default defineConfig({
     passWithNoTests: true,
     coverage: {
       provider: 'v8',
-      include: ['src/shared/**/*.ts', 'src/content/selectors.ts'],
+      include: [
+        'src/shared/**/*.ts',
+        'src/content/selectors.ts',
+        'src/content/reader.ts',
+      ],
       thresholds: {
         lines: 90,
         functions: 90,

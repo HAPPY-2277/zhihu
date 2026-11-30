@@ -2,7 +2,12 @@
  * selectors.ts 的单测：shouldInject 与正文下限判定都是纯函数，是 1-2 / 1-9 的离线判定入口。
  */
 import { describe, expect, it } from 'vitest';
-import { MIN_PARAGRAPHS, MIN_TOTAL_CHARS, judgeEligibility, shouldInject } from './selectors';
+import {
+  MIN_PARAGRAPHS,
+  MIN_TOTAL_CHARS,
+  judgeEligibility,
+  shouldInject,
+} from '../../src/content/selectors';
 
 describe('shouldInject', () => {
   it('回答页命中，query/hash 不影响判定', () => {
