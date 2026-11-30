@@ -1,0 +1,40 @@
+
+> zhihu-kanshan-companion@0.1.0 build
+> npm run build:content && npm run build:dashboard
+
+
+> zhihu-kanshan-companion@0.1.0 build:content
+> vite build --config vite.content.config.ts && vite build --config vite.background.config.ts && node scripts/copy-manifest.mjs
+
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 6 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/content.js  7.75 kB │ gzip: 3.53 kB
+
+[32m✓ built in 1.27s[39m
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 3 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/background.js  0.32 kB │ gzip: 0.24 kB
+
+[32m✓ built in 22ms[39m
+copied manifest.json -> dist/manifest.json
+
+> zhihu-kanshan-companion@0.1.0 build:dashboard
+> vite build --config vite.dashboard.config.ts
+
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 7 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/dashboard/index.html       0.37 kB │ gzip: 0.30 kB
+dist/popup/index.html           1.35 kB │ gzip: 0.57 kB
+dist/assets/popup-8wl_9Lqc.css  1.42 kB │ gzip: 0.68 kB
+dist/assets/popup-IwyKFPXI.js   3.13 kB │ gzip: 1.72 kB
+
+[32m✓ built in 63ms[39m

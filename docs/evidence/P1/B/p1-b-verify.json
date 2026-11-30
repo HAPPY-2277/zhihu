@@ -1,0 +1,154 @@
+{
+  "startedAt": "2026-11-30T05:44:31.624Z",
+  "pages": {
+    "https://zhuanlan.zhihu.com/p/713794852": {
+      "tab": {
+        "id": 847307691,
+        "url": "https://zhuanlan.zhihu.com/p/713794852"
+      },
+      "snapshot": {
+        "url": "https://zhuanlan.zhihu.com/p/713794852",
+        "title": "【2024.09】Llama 3 Tech Report Note",
+        "paragraphCount": 158,
+        "totalChars": 18975,
+        "progress": 0,
+        "charsPerSec": 0,
+        "anomaly": null,
+        "eligible": true
+      },
+      "baseline": {
+        "found": true,
+        "visibleChars": 18887,
+        "richText": 57,
+        "host": 1,
+        "title": "【2024.09】Llama 3 Tech Report Note - 知乎"
+      },
+      "deviation": 0.004659289458357601,
+      "console": [],
+      "passed": true
+    },
+    "https://zhuanlan.zhihu.com/p/710780476": {
+      "tab": {
+        "id": 847307691,
+        "url": "https://zhuanlan.zhihu.com/p/710780476"
+      },
+      "snapshot": {
+        "url": "https://zhuanlan.zhihu.com/p/710780476",
+        "title": "大模型结构的进化（一）：LLaMA 3.1结构及影响解析",
+        "paragraphCount": 38,
+        "totalChars": 5964,
+        "progress": 0,
+        "charsPerSec": 0,
+        "anomaly": null,
+        "eligible": true
+      },
+      "baseline": {
+        "found": true,
+        "visibleChars": 6007,
+        "richText": 7,
+        "host": 1,
+        "title": "大模型结构的进化（一）：LLaMA 3.1结构及影响解析 - 知乎"
+      },
+      "deviation": 0.007158315298818046,
+      "console": [],
+      "passed": true
+    },
+    "https://zhuanlan.zhihu.com/p/691814702": {
+      "tab": {
+        "id": 847307691,
+        "url": "https://zhuanlan.zhihu.com/p/691814702"
+      },
+      "snapshot": {
+        "url": "https://zhuanlan.zhihu.com/p/691814702",
+        "title": "LLM之训练：LLM的流行架构与训练技术",
+        "paragraphCount": 111,
+        "totalChars": 9350,
+        "progress": 0,
+        "charsPerSec": 0,
+        "anomaly": null,
+        "eligible": true
+      },
+      "baseline": {
+        "found": true,
+        "visibleChars": 9234,
+        "richText": 12,
+        "host": 1,
+        "title": "LLM之训练：LLM的流行架构与训练技术 - 知乎"
+      },
+      "deviation": 0.012562269872211393,
+      "console": [],
+      "passed": true
+    }
+  },
+  "checks": {
+    "1-4": {
+      "page": "https://zhuanlan.zhihu.com/p/713794852",
+      "series": [
+        {
+          "at": "top",
+          "progress": 0
+        },
+        {
+          "at": "middle",
+          "progress": 0.3000072754201999
+        },
+        {
+          "at": "bottom",
+          "progress": 1
+        },
+        {
+          "at": "back-to-30%",
+          "progress": 1
+        }
+      ],
+      "monotonic": true,
+      "passed": true
+    },
+    "1-9": {
+      "page": {
+        "url": "https://www.zhihu.com/question/15699983358/answer/1991208426815116150",
+        "chars": 119,
+        "paragraphs": 1,
+        "expand": 0
+      },
+      "response": {
+        "ok": false,
+        "reason": "short"
+      },
+      "dom": {
+        "host": 0,
+        "body": true,
+        "visibleChars": 119
+      },
+      "console": [],
+      "passed": true
+    },
+    "1-8": {
+      "page": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246",
+      "response": {
+        "ok": true,
+        "snapshot": {
+          "url": "https://www.zhihu.com/question/15699983358/answer/2009216322739917246",
+          "title": "LLM晴掖勾盾话，壕署源志淳answer操冕LLM拌边一捂？",
+          "paragraphCount": 44,
+          "totalChars": 3249,
+          "progress": 0,
+          "charsPerSec": 0,
+          "anomaly": null,
+          "eligible": true
+        }
+      },
+      "dom": {
+        "richTextSelectable": 0,
+        "host": 1,
+        "bodyAlive": true,
+        "paragraphsInBody": 48
+      },
+      "console": [
+        "warning: [zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大"
+      ],
+      "passed": true
+    }
+  },
+  "extensionId": "cpioalpanpgkfnonbpngiiceejdhljaf"
+}

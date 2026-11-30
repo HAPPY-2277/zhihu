@@ -1,0 +1,40 @@
+
+> zhihu-kanshan-companion@0.1.0 test:coverage
+> vitest run --coverage
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/Lenovo/WorkBuddy/spaces/2026_11_29_21-18-12/zhihu[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+[90mstderr[2m | tests/content/reader.test.ts[2m > [22m[2mextractContent[2m > [22m[2m容器查询抛错时降级到 body，不崩页面
+[22m[39m[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大
+
+[90mstderr[2m | tests/content/reader.test.ts[2m > [22m[2mextractContent[2m > [22m[2m文档级查询全部抛错时仍降级到 body
+[22m[39m[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大
+
+ [32m✓[39m tests/content/selectors.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+[90mstderr[2m | tests/content/reader.test.ts[2m > [22m[2mcreateReader 契约[2m > [22m[2m正文异步渲染时，重试解析后转为合格
+[22m[39m[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大
+
+[90mstderr[2m | tests/content/reader.test.ts[2m > [22m[2mcreateReader 契约[2m > [22m[2mdestroy 会清掉未触发的重试定时器
+[22m[39m[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大
+
+ [32m✓[39m tests/content/reader.test.ts [2m([22m[2m40 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m50 passed[39m[22m[90m (50)[39m
+[2m   Start at [22m 13:45:35
+[2m   Duration [22m 325ms[2m (import 35%, worker 29%, tests 18%, transform 17%)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+---------------|---------|----------|---------|---------|-----------------------
+File           | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s     
+---------------|---------|----------|---------|---------|-----------------------
+All files      |   93.31 |    85.51 |   97.82 |   96.75 |                       
+ content       |   93.83 |    85.51 |   97.82 |   97.38 |                       
+  reader.ts    |   93.35 |     84.5 |   97.67 |   97.18 | ...90,595-596,621-622 
+  selectors.ts |     100 |      100 |     100 |     100 |                       
+ shared        |       0 |      100 |     100 |       0 |                       
+  messages.ts  |       0 |      100 |     100 |       0 | 6-7                   
+  types.ts     |       0 |        0 |       0 |       0 |                       
+---------------|---------|----------|---------|---------|-----------------------
