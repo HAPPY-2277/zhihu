@@ -10,6 +10,7 @@
  */
 import type { Hook, HookSource, HookStrategy, OutboundPayload } from '../shared/types';
 import { pickOutbound } from '../shared/outbound';
+import { HOOK_SCHEMA_VERSION } from '../shared/schema';
 import { MSG_HOOK_REQUEST, type HookRequestAction, type HookRequestResponse } from '../shared/messages';
 
 /** 第 2 步的输出。五类张力点对应 plan §2.3：反转点 / 关键结论 / 反直觉观点 / 数据案例 / 争议点 */
@@ -167,11 +168,69 @@ export interface ProxyProviderOptions {
   sessionId: string;
 }
 
-async function callBackground(endpoint: string, action: HookRequestAction, payload: OutboundPayload): Promise<unknown> {
+/** 代理响应信封：模型 id 与 prompt 版本由服务端返回，供 Hook 记录（E08） */
+interface ProxyEnvelope {
+  data: unknown;
+  model: string;
+  promptVersion: string;
+}
+
+const PROXY_MODEL_FALLBACK = 'proxy-pending';
+const PROXY_PROMPT_FALLBACK = 'proxy-p0';
+
+async function callBackground(
+  endpoint: string,
+  action: HookRequestAction,
+  payload: OutboundPayload,
+): Promise<ProxyEnvelope> {
   const message = { type: MSG_HOOK_REQUEST, endpoint, action, payload };
   const response = (await chrome.runtime.sendMessage(message)) as HookRequestResponse | undefined;
   if (!response || !response.ok) throw new Error(`代理${action}失败：${response?.reason ?? 'no-response'}`);
-  return response.data;
+  // background 原样转发服务端响应体：{ok,data,model,promptVersion,tokens}
+  const envelope = response.data;
+  if (typeof envelope !== 'object' || envelope === null) throw new Error('代理响应不是对象');
+  const record = envelope as { ok?: unknown; data?: unknown; model?: unknown; promptVersion?: unknown };
+  if (record.ok === false) throw new Error(`代理${action}返回失败`);
+  return {
+    data: record.data,
+    model: typeof record.model === 'string' ? record.model : PROXY_MODEL_FALLBACK,
+    promptVersion: typeof record.promptVersion === 'string' ? record.promptVersion : PROXY_PROMPT_FALLBACK,
+  };
+}
+
+/**
+ * 服务端只回草稿 {strategy,text,paragraph}：锚点必须由本地窗口补，
+ * 这样 quote 一定是原文子串（R01 门禁在本地逐字校验），也避免服务端改写出不存在的段落。
+ */
+function draftHooks(drafts: unknown, input: HookProviderInput, model: string, promptVersion: string): Hook[] {
+  if (!Array.isArray(drafts)) return [];
+  const hooks: Hook[] = [];
+  for (const draft of drafts) {
+    if (typeof draft !== 'object' || draft === null) continue;
+    const record = draft as { strategy?: unknown; text?: unknown; paragraph?: unknown };
+    if (typeof record.text !== 'string' || record.text.trim().length === 0) continue;
+    const strategy = STRATEGY_ORDER.find((item) => item === record.strategy);
+    if (!strategy) continue;
+    const paragraph = record.paragraph;
+    if (typeof paragraph !== 'number' || !Number.isInteger(paragraph)) continue;
+    if (paragraph < 1 || paragraph > input.window.length) continue;
+    const windowIndex = paragraph - 1;
+    const paragraphText = input.window[windowIndex];
+    if (paragraphText === undefined || paragraphText.length === 0) continue;
+    hooks.push({
+      schemaVersion: HOOK_SCHEMA_VERSION,
+      contentId: input.contentId,
+      progressBucket: input.bucket,
+      strategy,
+      text: record.text.trim(),
+      anchor: { paragraphIdx: input.windowStart + windowIndex, quote: quoteOf(paragraphText) },
+      source: 'llm',
+      model,
+      promptVersion,
+      createdAt: 0,
+    });
+  }
+  return hooks;
 }
 
 /**
@@ -180,33 +239,41 @@ async function callBackground(endpoint: string, action: HookRequestAction, paylo
  */
 export function createProxyProvider(options: ProxyProviderOptions): HookProvider {
   return {
-    model: 'proxy-pending', // 模型 id 由代理侧钉版本，部署后按响应回填（P3 留档要求）
-    promptVersion: 'proxy-p0',
+    model: PROXY_MODEL_FALLBACK, // 实际 id 随响应回填到每条 Hook；部署后按留档要求核对
+    promptVersion: PROXY_PROMPT_FALLBACK,
     source: 'llm',
     async extractTension(input) {
       const payload = outboundOf(input, options.sessionId);
       if (!payload) throw new Error('出站载荷不合法');
-      const data = await callBackground(options.endpoint, 'tension', payload);
-      const record = (data ?? {}) as Partial<TensionPoints>;
+      const { data } = await callBackground(options.endpoint, 'tension', payload);
+      const record = (typeof data === 'object' && data !== null ? data : {}) as Partial<TensionPoints>;
+      const strings = (value: unknown): string[] =>
+        Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
       return {
-        turns: record.turns ?? [],
-        conclusions: record.conclusions ?? [],
-        counterintuitive: record.counterintuitive ?? [],
-        evidence: record.evidence ?? [],
-        controversies: record.controversies ?? [],
+        turns: strings(record.turns),
+        conclusions: strings(record.conclusions),
+        counterintuitive: strings(record.counterintuitive),
+        evidence: strings(record.evidence),
+        controversies: strings(record.controversies),
       };
     },
     async generateHooks(input) {
       const payload = outboundOf(input, options.sessionId);
       if (!payload) throw new Error('出站载荷不合法');
-      const data = await callBackground(options.endpoint, 'generate', payload);
-      return Array.isArray(data) ? data : [];
+      const envelope = await callBackground(options.endpoint, 'generate', payload);
+      return draftHooks(envelope.data, input, envelope.model, envelope.promptVersion);
     },
     async rewrite(hooks, input) {
       const payload = outboundOf(input, options.sessionId);
       if (!payload) throw new Error('出站载荷不合法');
-      const data = await callBackground(options.endpoint, 'rewrite', payload);
-      return Array.isArray(data) ? (data as HookRewrite[]) : [];
+      const { data } = await callBackground(options.endpoint, 'rewrite', payload);
+      if (!Array.isArray(data)) return [];
+      return data.flatMap((item): HookRewrite[] => {
+        if (typeof item !== 'object' || item === null) return [];
+        const record = item as { text?: unknown; title?: unknown };
+        if (typeof record.text !== 'string') return [];
+        return [typeof record.title === 'string' ? { text: record.text, title: record.title } : { text: record.text }];
+      });
     },
   };
 }

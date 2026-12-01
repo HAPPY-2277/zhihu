@@ -1,0 +1,11 @@
+#:schema node_modules/wrangler/config-schema.json
+# 部署前需要 `npx wrangler secret put LLM_API_KEY`（需 A2 批准）。
+# 仓库内 MUST NOT 出现任何密钥；此文件只放非敏感配置。
+name = "zhpet-hook-proxy"
+main = "worker.ts"
+compatibility_date = "2025-11-01"
+
+# 模型 id 钉版本，禁止用别名（E08）。按供应商实际 id 覆盖：
+# [vars]
+# LLM_BASE_URL = "https://api.deepseek.com"
+# LLM_MODEL = "deepseek-chat-20250324"

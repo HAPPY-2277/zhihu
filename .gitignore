@@ -9,6 +9,9 @@ coverage/
 *.log
 .env
 .env.*
+# Cloudflare Workers 本地密钥文件（server/ 部署用）
+.dev.vars
+.dev.vars.*
 
 # 交付压缩包走 release，不入库
 *.zip

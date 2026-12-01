@@ -86,7 +86,8 @@ describe('proxy provider', () => {
       runtime: {
         sendMessage: vi.fn(async (message: Record<string, unknown>) => {
           sent.push(message);
-          return { ok: true, data: [] };
+          // background 原样转发服务端信封；这里模拟真实的二层结构
+          return { ok: true, data: { ok: true, data: [], model: 'drill-model-v1', promptVersion: 'hook-p1' } };
         }),
       },
     });
@@ -109,14 +110,46 @@ describe('proxy provider', () => {
     }
   });
 
-  it('代理返回非数组时按空结果处理，交给 Schema 步重试/降级', async () => {
+  it('信封里没有 data 时按空结果处理，交给 Schema 步重试/降级', async () => {
     vi.stubGlobal('chrome', {
-      runtime: { sendMessage: vi.fn(async () => ({ ok: true, data: { not: 'array' } })) },
+      runtime: {
+        sendMessage: vi.fn(async () => ({ ok: true, data: { ok: true, model: 'm', promptVersion: 'p' } })),
+      },
     });
     const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
     const tension = await provider.extractTension(input);
     await expect(provider.generateHooks({ ...input, tension })).resolves.toEqual([]);
     await expect(provider.rewrite([], input)).resolves.toEqual([]);
+  });
+
+  it('服务端草稿在本地补成可过 Schema 的 Hook，锚点是窗口原文子串', async () => {
+    const drafts = [
+      { strategy: 'suspense', text: '后头那段把前头的话拧了个弯。', paragraph: 2 },
+      { strategy: 'unknown', text: '策略不在枚举里', paragraph: 1 },
+      { strategy: 'unfinished', text: '段落号越界', paragraph: 99 },
+    ];
+    vi.stubGlobal('chrome', {
+      runtime: {
+        sendMessage: vi.fn(async () => ({
+          ok: true,
+          data: { ok: true, data: drafts, model: 'drill-model-v1', promptVersion: 'hook-p1' },
+        })),
+      },
+    });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const tension = await provider.extractTension(input);
+    const hooks = await provider.generateHooks({ ...input, tension });
+    expect(hooks).toHaveLength(1);
+    const checked = validateHook(hooks[0]);
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    const hook = checked.hook;
+    expect(hook.source).toBe('llm');
+    expect(hook.model).toBe('drill-model-v1');
+    expect(hook.promptVersion).toBe('hook-p1');
+    expect(hook.anchor.paragraphIdx).toBe(3);
+    expect(isAnchored(hook.anchor, paragraphs())).toBe(true);
+    expect(Object.keys(hooks[0] as Record<string, unknown>)).not.toContain('paragraph');
   });
 
   it('载荷不合法（contentId 非 16 hex）时直接抛错，不绕过白名单补发', async () => {
