@@ -23,7 +23,7 @@ const REASON_TEXT: Record<string, string> = {
   unsupported: '当前页不适用：只回答页和专栏页生效。',
   short: '正文过短：有效段落 <3 或总字数 <800，按约定不注入。',
   'no-content': '没有找到正文，已降级但不显示桌宠。',
-  'not-ready': '阅读器未就绪：A 侧注入已运行，等待 B 的 reader 合流后显示实时数值。',
+  'not-ready': '正在解析正文，稍等再看。',
 };
 
 function isGetStateResponse(value: unknown): value is GetStateResponse {

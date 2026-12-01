@@ -1,0 +1,92 @@
+{
+  "startedAt": "2026-11-30T13:39:29.504Z",
+  "chrome": "Chrome/158.0.8127.37",
+  "steps": [
+    {
+      "step": "zhuanlan-load",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635074"
+    },
+    {
+      "step": "spa-1",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635071"
+    },
+    {
+      "step": "spa-2",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635072"
+    },
+    {
+      "step": "spa-3",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635073"
+    },
+    {
+      "step": "spa-4",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635074"
+    },
+    {
+      "step": "spa-5",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635075"
+    },
+    {
+      "step": "spa-back",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635074"
+    },
+    {
+      "step": "off-target",
+      "count": 0,
+      "parent": null,
+      "shadow": false,
+      "url": "/"
+    },
+    {
+      "step": "back-to-target",
+      "count": 1,
+      "parent": "HTML",
+      "shadow": true,
+      "url": "/p/20635074"
+    },
+    {
+      "step": "short-answer",
+      "count": 0,
+      "parent": null,
+      "shadow": false,
+      "url": "/question/15699983358/answer/2009216322739917246"
+    }
+  ],
+  "errors": [],
+  "popup": {
+    "status": "运行中",
+    "state": "ok",
+    "title": "每个人都可以在知乎写文章了，同时我们还发布了更强大的专栏",
+    "chars": "1378",
+    "progress": "0.0%",
+    "speed": "0.0 字/秒",
+    "paragraphs": "18"
+  },
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "nav": {
+    "frameId": "615DBF13136B99382C7DEC9BC8482F20",
+    "loaderId": "9AD6B9868FA11C2346A5A87D619E0CAB",
+    "isDownload": false
+  }
+}

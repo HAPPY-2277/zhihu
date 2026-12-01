@@ -90,6 +90,7 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/host.ts` | Shadow DOM 宿主 `#zhpet-host` | E02 |
 | `src/content/selectors.ts` | 全部选择器的唯一存放处 | E05 |
 | `src/content/reader.ts` | 正文切段、进度、阅读速率 | E01 |
+| `tests/content/` | `reader.ts` / `selectors.ts` 单测与覆盖率门禁 | E01、E05、§5 覆盖率 |
 | `src/content/pet/` | `machine.ts` 六态机、`gif.ts` 双 img 重播、`bubble.ts` 气泡 | E06 |
 | `src/content/intent.ts` | 离开意图评分 | 权重表见 `plan.md` §2.2 |
 | `src/content/hook.ts` | 引子请求、缓存、降级 | E08–E09 |
@@ -117,7 +118,7 @@ npm run typecheck        # tsc --noEmit
 npm test                 # 纯函数层单测（离线、不联网、不需密钥）
 ```
 
-实测（2026-11-30，P1）：`dist/content.js` 1.43 KB、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。
+实测（2026-11-30，P1 集成分支）：`dist/content.js` 7.75 KB、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。
 
 构建禁令：
 

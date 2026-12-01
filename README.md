@@ -6,11 +6,17 @@
 - 阶段分工：`docs/p1-division.md`
 - 协作纪律：`AGENTS.md`（改代码前先读 §3 阶段锁与 §4 构建约束）
 
-## 当前状态（2026-11-30）
+## 当前状态（2026-12-01 09:40）
 
-P1「地基」进行中：A 侧（构建链、注入宿主、幂等 / SPA 生命周期、popup 调试面板）已落地并实测；B 侧（`selectors.ts` / `reader.ts`、进度与速率、单测）与三份契约 v1.0 尚未合流，`docs/acceptance/P1.md` 尚未出。
+P1「地基」已收口并合回 `main`：A 侧（构建链、注入宿主、幂等 / SPA 生命周期、popup）与 B 侧（`selectors.ts` / `reader.ts`、进度与速率、单测）已合流，`npm run typecheck`、`npm test`（50 例）与 `npm run build` 均通过。
 
-本仓库不是“已验收”状态：popup 的实时数值要等 `createReader` 合流后才会显示，当前在回答页显示“未就绪”。
+按用户 2026-12-01 指示，验收口径调整：1-5、1-7 改为用户口头确认，不再要求 DevTools 录屏/30s 实测；0-7、6-2、6-3、6-7/6-8 的视频部分同样改为口头确认。P6 演示视频仍按 M8 产出，只把“看片判定”改为口头确认。
+
+仍待处理：
+
+- 契约 §2 引子 Schema、§3 storage key 仍是 v0.1 草案，按计划 24:00 定稿 v1.0；
+- 1-5、1-7 只有口头确认，无实测数据；
+- P0 的 0-1 报名截图仍待补（按用户指示不阻塞 P1）。
 
 ## 命令
 
@@ -22,6 +28,7 @@ npm run build:dashboard# → dist/dashboard/、dist/popup/
 npm run build          # 两条链顺序执行，产出可加载的 dist/
 npm run typecheck      # tsc --noEmit
 npm test               # 纯函数层单测（离线，无需密钥）
+npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / shared）
 ```
 
 加载扩展：Chrome → `chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `dist/`。Chrome 158 起命令行 `--load-extension` 已移除，自动化实测用 CDP `Extensions.loadUnpacked`（见 `docs/evidence/P1/A/README.md`）。
@@ -36,7 +43,10 @@ vite.dashboard.config.ts       dashboard + popup（HTML 入口）
 scripts/copy-manifest.mjs      构建后拷贝 manifest
 src/content/index.ts           注入入口、幂等挂载、SPA 生命周期
 src/content/host.ts            Shadow DOM 宿主 #zhpet-host
+src/content/selectors.ts       白名单、正文/标题/范围选择器（唯一存放处）
+src/content/reader.ts          正文切段、进度、阅读速率、降级
 src/popup/                     调试面板（title/总字数/进度/速率/段落数）
+tests/content/                 reader / selectors 单测
 src/dashboard/                 足迹宇宙占位入口（P4 建设）
 src/shared/types.ts            P1 正文数据类型（A 建占位，B 定稿）
 src/shared/messages.ts         content/background/popup 消息常量

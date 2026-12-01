@@ -23,6 +23,15 @@
 - `1-5-longtasks.json`：两组长任务对照
 - `answer-injected.png`、`answer-after-scroll.png`、`answer-after-spa-jumps.png`、`zhuanlan-injected.png`、`popup.png`
 
+## 集成分支复测（2026-11-30 21:40，`feat/p1-integration`）
+
+- 构建：`npm run build` 成功；`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB
+- 浏览器：Chrome 158.0.8127.37；因系统代理 `127.0.0.1:7897` 对知乎 TLS 握手失败（`ERR_CONNECTION_CLOSED`），改用 `--no-proxy-server` 直连
+- 脚本：`tmp/integration-smoke.mjs`；原始结果 `integration-smoke.json`
+- 1-1 复测：长专栏页 `zhuanlan.zhihu.com/p/20635074` 注入后宿主 1（父节点 `HTML`、Shadow DOM 存在）；`history.pushState` 连跳 5 个 `/p/` 地址每次都保持 1；跳到非目标页 0、跳回 1；未登录短回答 0（1-9 行为）
+- 1-7 部分：同页 popup 显示「运行中」，title、总字数 1378、进度 0.0%、速率 0.0 字/秒、段落数 18 均为实时值；控制台无 `content.js`/`background.js` 报错
+- 未覆盖：三类页面各停 30s 的人工判定、1-5 人工复核
+
 ## 限制
 
 - 未登录知乎，回答页顶部有登录弹窗；宿主 `rect` 为 0×0（P1 只挂空宿主，桌宠在 P2 才有内容），不影响 1-1/1-6。
