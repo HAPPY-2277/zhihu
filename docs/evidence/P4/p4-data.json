@@ -1,0 +1,117 @@
+{
+  "startedAt": "2026-12-01T18:41:23.877Z",
+  "pages": [
+    {
+      "name": "A",
+      "url": "https://zhuanlan.zhihu.com/p/713794852",
+      "title": "【2024.09】Llama 3 Tech Report Note - 知乎",
+      "section": "LLM",
+      "diag": {
+        "href": "https://zhuanlan.zhihu.com/p/713794852",
+        "bodyLength": 21821,
+        "articles": 1,
+        "richText": 2,
+        "paragraphs": 223,
+        "signWall": true
+      },
+      "expanded": false,
+      "hostBefore": 0,
+      "hostWaitedMs": 0,
+      "hostAt": 0,
+      "visibleMs": 47684,
+      "snapshot": {
+        "progress": 0.607,
+        "hook": ""
+      }
+    },
+    {
+      "name": "B",
+      "url": "https://zhuanlan.zhihu.com/p/20635074",
+      "title": "每个人都可以在知乎写文章了，同时我们还发布了更强大的专栏 - 知乎",
+      "section": "知乎产品改进",
+      "diag": {
+        "href": "https://zhuanlan.zhihu.com/p/20635074",
+        "bodyLength": 4258,
+        "articles": 1,
+        "richText": 3,
+        "paragraphs": 21,
+        "signWall": true
+      },
+      "expanded": false,
+      "hostBefore": 1,
+      "hostWaitedMs": 0,
+      "hostAt": 0,
+      "visibleMs": 45896,
+      "snapshot": {
+        "progress": 1,
+        "hook": ""
+      }
+    },
+    {
+      "name": "C",
+      "url": "https://zhuanlan.zhihu.com/p/85992273",
+      "title": "【心理学考研】梧桐学长带你走进心理学的世界 - 知乎",
+      "section": "心理学",
+      "diag": {
+        "href": "https://zhuanlan.zhihu.com/p/85992273",
+        "bodyLength": 13395,
+        "articles": 1,
+        "richText": 2,
+        "paragraphs": 159,
+        "signWall": true
+      },
+      "expanded": false,
+      "hostBefore": 1,
+      "hostWaitedMs": 0,
+      "hostAt": 0,
+      "visibleMs": 45950,
+      "snapshot": {
+        "progress": 0.591,
+        "hook": ""
+      }
+    }
+  ],
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "storage": {
+    "keys": [
+      "footprints:2026-12-02"
+    ],
+    "days": [
+      {
+        "date": "2026-12-02",
+        "sessions": [
+          {
+            "contentId": "1da8057f7721b342",
+            "dwellMs": 45000,
+            "endTs": 1796150532626,
+            "maxProgress": 0.57103828809199,
+            "paragraphsRead": 90,
+            "section": "LLM",
+            "startTs": 1796150487626,
+            "title": "【2024.09】Llama 3 Tech Report Note"
+          },
+          {
+            "contentId": "eb02c832de564092",
+            "dwellMs": 44997,
+            "endTs": 1796150582214,
+            "maxProgress": 1,
+            "paragraphsRead": 18,
+            "section": "知乎产品改进",
+            "startTs": 1796150537217,
+            "title": "每个人都可以在知乎写文章了，同时我们还发布了更强大的专栏"
+          },
+          {
+            "contentId": "5bc8c0fc35182242",
+            "dwellMs": 44998,
+            "endTs": 1796150630989,
+            "maxProgress": 0.5743755806237558,
+            "paragraphsRead": 64,
+            "section": "心理学",
+            "startTs": 1796150585991,
+            "title": "【心理学考研】梧桐学长带你走进心理学的世界"
+          }
+        ]
+      }
+    ]
+  }
+}

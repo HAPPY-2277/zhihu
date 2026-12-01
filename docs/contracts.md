@@ -94,6 +94,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 > 修订：2026-12-01。`ok:true` 增加可选字段 `pet`；新增 `zhpet:debug-state` 与 `PetState`（定义在 `src/shared/types.ts`，避免 popup 为读一个状态把状态机打进包）。均为新增、可选，不改变既有字段语义。
 >
 > 修订：2026-12-01（T3-3）。新增 `ok:true` 可选字段 `hook`（最近一次引子的 `{text, source, cached}`，不含正文与锚点）与 content → background 消息 `zhpet:hook-request`（`{endpoint, action: 'tension'|'generate'|'rewrite', payload: OutboundPayload}`，响应 `{ok:true,data}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'}`）。background 只转发、不缓存。
+>
+> 修订：2026-12-02（P4）。新增 dashboard → background 消息 `zhpet:neighbor-request`：请求 `{endpoint, query, count?}`，响应 `{ok:true,items:NeighborItem[]}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'|'empty'}`；`NeighborItem = {title,url,excerpt,votes,comments,author}`。background 转发到 `{endpoint}/neighbors`，只收知乎站内 https 链接，不缓存、不落盘。dashboard 不直接 fetch 代理，理由与 content 相同（统一超时与 endpoint 白名单口径）。
 
 ### 1.5 不变量
 
@@ -173,10 +175,11 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 
 | key | 值类型 | 写入时机 | 清理 |
 |---|---|---|---|
-| `footprints:YYYY-MM-DD` | `FootprintDay` | 5s 或满 20 条批量 flush；`pagehide` 强制 flush | 14 天 |
+| `footprints:YYYY-MM-DD` | `FootprintDay` | 5s 或满 20 条批量 flush；每 5s checkpoint、`pagehide` / 切后台强制 flush | 14 天 |
 | `settings` | `Settings` | 用户改开关 / 告知卡“不再显示” / 拖动桌宠松手 | 不清理 |
 | `sessionId` | `string`（UUID v4） | 首次安装生成一次 | 不清理 |
 | `hookCache:<contentId>:<bucket>` | `HookCacheEntry` | 引子生成成功后写 | 14 天，随 `createdAt` 判定 |
+| `demo:footprints` | `DemoPayload` | 用户点「灌入演示数据」（dashboard） | 用户点「清除演示」；不参与 14 天清理 |
 
 `FootprintSession` 字段沿用 `docs/plan.md` §2.4：`contentId / title / section / startTs / endTs / maxProgress / dwellMs / paragraphsRead`。
 
@@ -185,6 +188,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 > 修订：2026-12-01。`Settings` 增加可选字段 `petPosition?: { right: number; bottom: number }`（距视口右/下 px，拖动松手时写，缺省回落右下角 `{24,96}`）。属新增可选字段，向后兼容；不另开 key，遵守 E10「一个逻辑集合一个 key」。
 >
 > 修订：2026-12-01（T3-3）。`Settings` 再增可选字段 `proxyEndpoint?: string`（自建代理基址，只放地址不放任何密钥）。缺省表示未部署 → content 走本地 mock provider，不发起网络请求；配置后走 `background/proxy.ts` 转发。`sessionId` 沿用既有 key，首次安装生成 UUID v4。
+>
+> 修订：2026-12-02（P4）。新增 `demo:footprints`，值为 `{kind:'zhpet-demo-footprints', seededAt, days: FootprintDay[]}`。演示数据 MUST 与真实 `footprints:*` 分开存放，MUST NOT 覆盖真实记录；dashboard 读到该 key 时必须在 UI 标「演示数据 · 非真实记录」（R06）。
 
 ### 3.3 约束
 

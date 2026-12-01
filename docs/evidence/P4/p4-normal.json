@@ -1,0 +1,54 @@
+{
+  "mode": "normal",
+  "startedAt": "2026-12-01T18:46:11.587Z",
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "title": "看山伴读 · 足迹宇宙",
+  "empty": {
+    "visible": true,
+    "text": "今天的宇宙还黑着 今天还没有足迹。读一篇长文，这里就亮起第一颗星。 打开一篇知乎长文，读到一半，看山会开始记录停留与进度。这里只存数字，不存正文。 去知乎读一篇"
+  },
+  "initialRenderer": "WebGL 3D",
+  "webglAvailable": true,
+  "emptyShot": "p4-normal-empty.png",
+  "demoBadge": "演示数据 · 非真实记录",
+  "rendererBadge": "WebGL 3D",
+  "readyAt": 2303.600000023842,
+  "stars": 4,
+  "portrait": "今天在『职场』星系待了 80 分钟，点亮 4 颗星球",
+  "insights": [
+    "『职场』占今日停留 49%，是主星系",
+    "有 2 颗星球亮度不到 20%，多半只是路过",
+    "《面试官真正想听的是什么》停留最久：35 分钟，读了 69%"
+  ],
+  "stats": [
+    "停留: 1 小时 20 分",
+    "星球: 4 颗",
+    "平均完读: 50%",
+    "主星系: 职场"
+  ],
+  "canvas": 1,
+  "demoShot": "p4-normal-demo.png",
+  "storage": {
+    "total": 6371,
+    "demoBytes": 6371,
+    "dayBytes": 0,
+    "keys": [],
+    "days": {},
+    "demoJsonBytes": 5346
+  },
+  "stageShot": "p4-normal-stage.png",
+  "reloadReadyAt": 271.89999997615814,
+  "reloadRenderer": "WebGL 3D",
+  "reloadStars": 4,
+  "reloadDemoBadge": "演示数据 · 非真实记录",
+  "detail": "面试官真正想听的是什么 职场 14:28 开始 停留 35 分钟 完读 69% 轨道位置 60% 亮度 78%",
+  "neighbor": "邻居区暂时空着 演示数据是虚构的，不会拿去请求真实搜索。切回真实足迹后再试。",
+  "detailShot": "p4-normal-detail.png",
+  "fps": 144,
+  "longTasks": [],
+  "switchedRenderer": "Canvas 2D 降级",
+  "switchedCanvas2d": 1,
+  "switchedShot": "p4-normal-2d.png",
+  "consoleErrors": [],
+  "logErrors": []
+}

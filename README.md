@@ -6,7 +6,9 @@
 - 阶段分工：`docs/p1-division.md`
 - 协作纪律：`AGENTS.md`（改代码前先读 §3 阶段锁与 §4 构建约束）
 
-## 当前状态（2026-12-02 01:55）
+## 当前状态（2026-12-02 02:40）
+
+P4「足迹宇宙」已实现（验收留档见 `docs/acceptance/P4.md`）：会话采集（可见停留 + 最大进度 + 分区）、`footprints:YYYY-MM-DD` 分 key 攒批落盘、14 天清理、日聚合与 7 日趋势（纯函数 + 单测）、React + Three.js 星系视图（分区 = 星系、帖子 = 星球、半径 ∝ 停留、亮度 ∝ 完读率、轨道 = 当日时间轴）、入场动画 1.2s、Raycaster 拾取、Canvas 2D 降级（WebGL 不可用自动切）、本地规则画像 + 三条洞察、`zhihu_search` 邻居区（经代理，失败有降级文案）、演示数据一键灌入（独立 `demo:footprints` key + UI 标注）。
 
 P1「地基」已收口并合回 `main`：A 侧（构建链、注入宿主、幂等 / SPA 生命周期、popup）与 B 侧（`selectors.ts` / `reader.ts`、进度与速率、单测）已合流，`npm run typecheck`、`npm test`（50 例）与 `npm run build` 均通过。
 
@@ -27,6 +29,7 @@ P3「引子引擎」已收口（2026-12-02，3-3 / 3-7 / 3-4 / 3-5 因无真实�
 - P0 的 0-1 报名截图仍待补（按用户指示不阻塞 P1）；
 - P3 回补项（等密钥 + A1）：3-3 真实 P95、3-7 真实 Schema 通过率、3-4/3-5 人工盲评；T3-2 部署（A2）。
 - R06：fake 代理草稿的「演示模式」标注要在正式演示前补上。
+- P4：4-3 帧率需人工用 DevTools Performance 复核（机器侧 2s 平均 144fps、longtask 0）；4-7 的正式链路需部署代理并配 `ZHIHU_ACCESS_SECRET`（本轮用本地 HTTPS 演练服务 + 真实 `zhihu-cli` 搜索结果验证 UI，5 条真实结果）。
 
 ## 命令
 
@@ -36,12 +39,16 @@ npm run dev            # dashboard 开发预览
 npm run build:content  # → dist/content.js、dist/background.js + 拷贝 manifest.json
 npm run build:dashboard# → dist/dashboard/、dist/popup/
 npm run build          # 两条链顺序执行，产出可加载的 dist/
+npm run seed:footprints# 载入 dist、灌演示足迹并打开 ?demo=1 的足迹页（先 build）
 npm run typecheck      # tsc --noEmit
 npm test               # 纯函数层单测（离线，无需密钥）
-npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / pet 纯函数部分）
+npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / pet / 足迹聚合）
 ```
 
 加载扩展：Chrome → `chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `dist/`。Chrome 158 起命令行 `--load-extension` 已移除，自动化实测用 CDP `Extensions.loadUnpacked`（见 `docs/evidence/P1/A/README.md`）。
+
+足迹宇宙：点扩展 popup 底部「打开足迹宇宙 →」，或直接访问 `chrome-extension://<扩展 id>/dashboard/index.html`。加 `?demo=1` 直接进演示视图；演示数据与真实足迹分 key 存放（`demo:footprints` vs `footprints:*`），页面右上角有「演示数据 · 非真实记录」标识。
+知识图谱邻居需要配置 `settings.proxyEndpoint`（服务端 `/neighbors`，见 `server/README.md`）；未配置时邻居区显示降级说明，不会用假数据填充。
 
 本地 HTTPS 代理演练（不部署、不联网；密钥只在进程环境里，扩展只填 `settings.proxyEndpoint`）：
 
@@ -90,12 +97,25 @@ src/shared/deterministic.ts    门禁纯函数：锚定 / 剧透 / 3-gram 去重
 src/shared/outbound.ts         出站四字段白名单过滤器
 src/shared/schema.ts           引子 JSON Schema 手写校验
 src/background/proxy.ts        代理转发客户端（单 /hook、2.5s 超时、日志无正文）
-src/popup/                     调试面板（title/总字数/进度/速率/段落数/桌宠状态 + 六态点按）
-tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线 / 限流 / 缓存单测
-tests/background/              代理转发单测（请求体四键、超时、日志无正文）
-tests/server/                  代理 handler 单测（错误码、温度/模型、sanitize、日志无正文）
-tests/shared/                  deterministic / outbound / schema / storage 单测
-src/dashboard/                 足迹宇宙占位入口（P4 建设）
+src/background/neighbors.ts    邻居转发（/neighbors、4s 超时、只收知乎 https 链接）
+src/shared/footprint.ts        足迹聚合纯函数：日汇总 / 阅读节奏 / 7 日趋势 / 过期 key
+src/shared/footprint-store.ts  足迹落盘：内存攒批、5s flush、14 天清理
+src/content/session-tracker.ts 会话采集：只算可见停留与最大进度，不采正文
+src/dashboard/App.tsx          足迹页：三栏布局、日期切换、渲染器降级、演示数据开关
+src/dashboard/interpret.ts     本地规则画像（≤40 字）+ 三条洞察，空数据只给引导
+src/dashboard/seed.ts          演示足迹生成（固定种子，写 demo:footprints）
+src/dashboard/scene/layout.ts  星系布局纯函数（3D / 2D 共用坐标与拾取）
+src/dashboard/scene/scene3d.ts Three.js 渲染（入场 1.2s、Raycaster、轨道线、标签）
+src/dashboard/scene/scene2d.ts Canvas 2D 降级渲染（同一套布局）
+src/dashboard/neighbors.ts     邻居区客户端（background 转发，失败给结构化原因）
+server/neighbors.ts            邻居接口（知乎搜索，密钥只在环境变量，日志不含 Query）
+scripts/seed-footprints.mjs    一键演示：载入扩展 → 灌演示数据 → 打开 ?demo=1
+src/popup/                     调试面板（title/总字数/进度/速率/段落数/桌宠状态 + 六态点按 + 足迹入口）
+tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线 / 限流 / 缓存 / 会话采集单测
+tests/background/              代理转发与邻居转发单测（请求体四键、超时、日志无正文）
+tests/server/                  代理 handler 与邻居接口单测（错误码、映射、降级）
+tests/dashboard/               画像 / 布局 / 格式化 / 演示数据单测
+tests/shared/                  deterministic / outbound / schema / storage / footprint 单测
 src/shared/types.ts            正文数据类型与 ReaderSnapshot 契约（v0.1）
 src/shared/messages.ts         content/background/popup 消息常量
 src/background/index.ts        无状态转发 history 变化
@@ -111,5 +131,8 @@ docs/evidence/P1/A/            A 侧验收证据
 | `@types/chrome` | `chrome.*` API 类型 | MV3 API 无官方类型包替代 |
 | `vitest` + `@vitest/coverage-v8` | 纯函数层单测与覆盖率门禁（>90%） | 与 Vite 同链，不额外引构建器 |
 | `jsdom` | 无头 DOM 环境跑 reader 单测 | 浏览器实测另用真实 Chrome，不在 CI 内起浏览器 |
+| `react` / `react-dom` | 足迹页（dashboard）组件与状态 | 仅 dashboard 引入；content 仍原生 DOM + 状态机，避免把 React 拖进 150KB 的内容脚本 |
+| `three` + `@types/three` | 足迹页 3D 星系与拾取 | 仅 dashboard 引入；2D 降级用原生 Canvas，不依赖 WebGL |
+| `@vitejs/plugin-react` | dashboard 的 JSX 转换 | 与既有 Vite 链一致，不另起打包器 |
 
 `dist/`、`tmp/`、`node_modules/` 不入库，见 `.gitignore`。
