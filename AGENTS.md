@@ -121,7 +121,7 @@ npm run typecheck        # tsc --noEmit
 npm test                 # 纯函数层单测（离线、不联网、不需密钥）
 ```
 
-实测（2026-12-01，P3 集成分支，接入意图与七步流水线后）：`dist/content.js` 34942 B（34.1 KiB，gzip 13653 B）、`dist/background.js` 1707 B（1.7 KiB）；距 150KB 上限仍有 3/4 余量，增长来自 `hook.ts` 与本地 mock provider（模板文案与降级链属交付物，不属调试代码）。P1 首版实测：`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。（2026-12-01 修订：原记 1.43 KB 为 P1 骨架首版产物，接入 reader 后为 7.75 KB，证据见 `docs/evidence/P1/B/build.txt`。）
+实测（2026-12-02，P3 集成分支，接入持久缓存 / 限流 / 代理客户端后）：`dist/content.js` 39860 B（38.9 KiB，gzip 15346 B）、`dist/background.js` 1707 B（1.7 KiB）；此前 2026-12-01 首轮为 34942 B（gzip 13653 B）；距 150KB 上限仍有 3/4 余量，增长来自 `hook.ts` 与本地 mock provider（模板文案与降级链属交付物，不属调试代码）。P1 首版实测：`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。（2026-12-01 修订：原记 1.43 KB 为 P1 骨架首版产物，接入 reader 后为 7.75 KB，证据见 `docs/evidence/P1/B/build.txt`。）
 
 构建禁令：
 

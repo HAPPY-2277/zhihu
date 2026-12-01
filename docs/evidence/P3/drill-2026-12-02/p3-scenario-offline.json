@@ -1,0 +1,59 @@
+{
+  "scenario": "offline",
+  "endpoint": "https://localhost:8443",
+  "article": "https://zhuanlan.zhihu.com/p/713794852",
+  "contentId": "1da8057f7721b342",
+  "at": "2026-12-01T17:50:56.597Z",
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "injected": {
+    "host": true,
+    "paragraphs": 233,
+    "title": "【2024.09】Llama 3 Tech Report Note - 知乎",
+    "ready": "complete",
+    "visibility": "visible"
+  },
+  "steps": [
+    {
+      "step": "offline-trigger",
+      "attrs": {
+        "hookBlocked": "",
+        "hookSource": "template",
+        "hookDegrade": "provider-error",
+        "hookCached": "false",
+        "hookWindowTo": "122",
+        "hookSteps": "slice:0,cache!:0,tension!:6,gate:1"
+      },
+      "bubble": "还剩六成没看，后头还有段转折没摊开。",
+      "machine": null,
+      "elapsedMs": 179
+    }
+  ],
+  "storage": {
+    "keys": [
+      "hookCache:1da8057f7721b342:4",
+      "hookLimits",
+      "sessionId",
+      "settings"
+    ],
+    "cacheKeys": [
+      "hookCache:1da8057f7721b342:4"
+    ],
+    "limits": {
+      "byContent": {
+        "1da8057f7721b342": {
+          "count": 1,
+          "lastAt": 1796147467791
+        }
+      },
+      "lastShownAt": 1796147467791
+    }
+  },
+  "error": null,
+  "zhpetLogs": [
+    "[zhpet] hook cache loaded=0 pruned=0",
+    "[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大",
+    "[zhpet] hook cache loaded=0 pruned=0",
+    "[zhpet-hook] cache 0ms miss",
+    "[zhpet-hook] tension 6ms error"
+  ]
+}

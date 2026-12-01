@@ -1,0 +1,70 @@
+{
+  "scenario": "blocked-cooldown",
+  "endpoint": "https://localhost:8443",
+  "article": "https://zhuanlan.zhihu.com/p/713794852",
+  "contentId": "1da8057f7721b342",
+  "at": "2026-12-01T17:48:42.551Z",
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "injected": {
+    "host": true,
+    "paragraphs": 233,
+    "title": "【2024.09】Llama 3 Tech Report Note - 知乎",
+    "ready": "complete",
+    "visibility": "visible"
+  },
+  "steps": [
+    {
+      "step": "first-show（真触发，写 lastShownAt）",
+      "attrs": {
+        "hookBlocked": "",
+        "hookSource": "llm",
+        "hookDegrade": "",
+        "hookCached": "false",
+        "hookWindowTo": "122",
+        "hookSteps": "slice:0,cache!:0,tension:13,generate:5,schema:0,gate:2,rewrite:5"
+      },
+      "bubble": "还剩几成没看，后头有个转折。",
+      "machine": null,
+      "elapsedMs": 179
+    },
+    {
+      "step": "second-after-reload（应被全局冷却拦）",
+      "attrs": {
+        "hookBlocked": "global-cooldown",
+        "hookCount": "1"
+      },
+      "bubble": "我在这儿，你慢慢看",
+      "machine": null,
+      "elapsedMs": 187
+    }
+  ],
+  "storage": {
+    "keys": [
+      "hookCache:1da8057f7721b342:4",
+      "hookLimits",
+      "sessionId",
+      "settings"
+    ],
+    "cacheKeys": [
+      "hookCache:1da8057f7721b342:4"
+    ],
+    "limits": {
+      "byContent": {
+        "1da8057f7721b342": {
+          "count": 1,
+          "lastAt": 1796147333862
+        }
+      },
+      "lastShownAt": 1796147333862
+    }
+  },
+  "error": null,
+  "zhpetLogs": [
+    "[zhpet] hook cache loaded=0 pruned=0",
+    "[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大",
+    "[zhpet] hook cache loaded=0 pruned=0",
+    "[zhpet-hook] cache 0ms miss",
+    "[zhpet] hook cache loaded=1 pruned=0",
+    "[zhpet-hook] blocked global-cooldown count=1"
+  ]
+}
