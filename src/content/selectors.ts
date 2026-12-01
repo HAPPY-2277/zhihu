@@ -41,6 +41,17 @@ export const ARTICLE_SCOPE_SELECTOR = '.Post-RichTextContainer, .Post-RichText';
  */
 export const NOISE_CONTAINER_SELECTORS: readonly string[] = ['header', 'nav', 'footer', 'aside'];
 
+/**
+ * 分区名候选链（T4-1）。专栏页在标题下方，回答页在问题头里；都取话题链接的可见文本。
+ * 一枚都取不到时由调用方回落到「未分区」，不编造分区（4-1 的分区归类判定要的是真实值）。
+ */
+export const SECTION_SELECTORS: readonly string[] = [
+  '.Post-Topic a',
+  '.QuestionTopic .TopicLink',
+  '.QuestionHeader-topics .TopicLink',
+  'a[href*="/topic/"]',
+];
+
 /** 注入 URL 白名单（plan.md §0.6.3，逐字对应，不得自行放宽） */
 const ANSWER_URL_PATTERN = /^https:\/\/www\.zhihu\.com\/question\/\d+\/answer\/\d+(?:[/?#]|$)/;
 const ARTICLE_URL_PATTERN = /^https:\/\/zhuanlan\.zhihu\.com\/p\/\d+(?:[/?#]|$)/;

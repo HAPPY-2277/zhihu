@@ -21,6 +21,8 @@ import {
   type HookLimitStore,
 } from './limits';
 import { chromeLocalArea } from '../shared/storage';
+import { createFootprintStore, type FootprintStore } from '../shared/footprint-store';
+import { createSessionTracker, type SessionTrackerHandle } from './session-tracker';
 import { createMockProvider, createProxyProvider, type HookProvider } from './hook-provider';
 import { HOOK_MAX_CHARS } from '../shared/deterministic';
 import { contentIdFromUrl } from '../shared/content-id';
@@ -90,6 +92,8 @@ interface PageInstance {
   hookTimer: number;
   /** 等 GIF 最短驻留结束后再切 hook 态的定时器 */
   hookShowTimer: number;
+  /** 阅读会话采集（T4-1）：只记停留与进度，不落正文 */
+  tracker: SessionTrackerHandle | null;
 }
 
 let current: PageInstance | null = null;
@@ -109,6 +113,8 @@ let hookCache: ReturnType<typeof createPersistentHookCache> | null = null;
 /** T3-9：限流状态在内存里同步判定，展示后异步落盘（R02） */
 let hookLimitStore: HookLimitStore | null = null;
 let limitState: HookLimitState = EMPTY_LIMIT_STATE;
+/** T4-2：足迹攒批写盘；启动时清 14 天前的 key */
+let footprintStore: FootprintStore | null = null;
 
 function renderPet(instance: PageInstance): void {
   const { pet, bubble, machine } = instance;
@@ -295,6 +301,7 @@ function mount(url: string): void {
     lastHook: null,
     hookTimer: 0,
     hookShowTimer: 0,
+    tracker: null,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -307,6 +314,26 @@ function mount(url: string): void {
         instance.lastChangeAt = Date.now();
       }
       instance.lastAnomaly = snapshot.anomaly;
+      if (snapshot.eligible) {
+        // 会话在「正文合格」后才开始：不合格的页面不该留下足迹
+        if (!instance.tracker) {
+          const tracker = createSessionTracker({
+            onEnd: (session) => footprintStore?.record(session),
+          });
+          instance.tracker = tracker;
+          void instance.contentId.then((contentId) => {
+            tracker.start({
+              contentId,
+              title: snapshot.title,
+              section: instance.reader?.getSection?.() ?? '未分区',
+              paragraphCount: snapshot.paragraphCount,
+            });
+            tracker.update({ progress: snapshot.progress, paragraphCount: snapshot.paragraphCount });
+          });
+        } else {
+          instance.tracker.update({ progress: snapshot.progress, paragraphCount: snapshot.paragraphCount });
+        }
+      }
       if (snapshot.eligible && !instance.host) instance.host = mountHost();
       if (instance.host && !instance.pet) attachPet(instance, instance.host);
     },
@@ -333,6 +360,9 @@ function unmount(): void {
   const instance = current;
   if (!instance) return;
   current = null;
+  // 先收会话再拆实例：end 里要读 reader 已算好的进度，顺序反了会丢最后一段停留
+  instance.tracker?.end();
+  instance.tracker = null;
   if (instance.tickTimer) window.clearInterval(instance.tickTimer);
   if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
   if (instance.hookShowTimer) window.clearTimeout(instance.hookShowTimer);
@@ -434,6 +464,22 @@ async function bootstrap(): Promise<void> {
   } else {
     provider = createProxyProvider({ endpoint: settings.proxyEndpoint, sessionId: await readSessionId() });
   }
+  // T4-2：足迹写盘层与 14 天清理；pagehide 强制 flush，避免关页丢最后一批
+  const area = chromeLocalArea();
+  if (area) {
+    footprintStore = createFootprintStore({ area });
+    void footprintStore.prune().then((pruned) => {
+      if (pruned.length > 0) console.debug('[zhpet] 清理过期足迹', pruned.length, '个 key');
+    });
+    window.addEventListener(
+      'pagehide',
+      () => {
+        void footprintStore?.flush();
+      },
+      { once: true },
+    );
+  }
+
   pipeline = createHookPipeline({
     provider,
     cache,

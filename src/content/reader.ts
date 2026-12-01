@@ -15,6 +15,7 @@ import {
   MIN_PARAGRAPHS,
   NOISE_CONTAINER_SELECTORS,
   PARAGRAPH_SELECTOR,
+  SECTION_SELECTORS,
   TITLE_SELECTORS,
   judgeEligibility,
   type EligibilityVerdict,
@@ -165,6 +166,8 @@ export interface ExtractedContent {
   /** 与 paragraphs 一一对应，供 IntersectionObserver observe */
   elements: HTMLElement[];
   degraded: boolean;
+  /** 分区名（T4-1），取不到为「未分区」 */
+  section: string;
 }
 
 function readScrollOffset(doc: Document): number {
@@ -189,6 +192,26 @@ function readTitle(doc: Document): string {
     if (text.length > 0) return text;
   }
   return normalizeText(doc.title ?? '');
+}
+
+export const UNKNOWN_SECTION = '未分区';
+
+/** 分区名只读一次：知乎的专题链接在正文异步渲染前就已存在，不需要跟着段落重试 */
+function readSection(doc: Document): string {
+  for (const selector of SECTION_SELECTORS) {
+    let nodes: Element[] = [];
+    try {
+      nodes = Array.from(doc.querySelectorAll(selector));
+    } catch {
+      nodes = [];
+    }
+    for (const node of nodes) {
+      const text = normalizeText(node.textContent ?? '');
+      // 话题名一般 2–12 字；超长多半是整块导航，宁可退回未分区
+      if (text.length >= 2 && text.length <= 20) return text;
+    }
+  }
+  return UNKNOWN_SECTION;
 }
 
 function isInNoiseContainer(el: Element): boolean {
@@ -291,7 +314,7 @@ export function extractContent(doc: Document, options: { silent?: boolean } = {}
       );
       const collected = collectParagraphs(outer, scrollOffset);
       if (collected.paragraphs.length >= MIN_PARAGRAPHS) {
-        return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: false };
+        return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: false, section: readSection(doc) };
       }
       // 空结果（容器查询抛错、或一条正文都没切出来）不算命中，继续往下走
       if (
@@ -304,18 +327,18 @@ export function extractContent(doc: Document, options: { silent?: boolean } = {}
   }
 
   if (hit) {
-    return { paragraphs: hit.paragraphs, elements: hit.elements, degraded: false };
+    return { paragraphs: hit.paragraphs, elements: hit.elements, degraded: false, section: readSection(doc) };
   }
 
   const body = doc.body;
-  if (!body) return { paragraphs: [], elements: [], degraded: true };
+  if (!body) return { paragraphs: [], elements: [], degraded: true, section: readSection(doc) };
 
   // 降级路径在重试期间会被反复调用，只在首次提示，避免 3s 窗口内刷十几条警告
   if (!options.silent) {
     console.warn('[zhpet] 正文选择器全部落空，已降级到 document.body，正文范围可能偏大');
   }
   const collected = collectParagraphs([body], scrollOffset);
-  return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: true };
+  return { paragraphs: collected.paragraphs, elements: collected.elements, degraded: true, section: readSection(doc) };
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +365,7 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   // 知乎正文由前端异步渲染：document_idle 时常常只有骨架，长文会被误判成 short（1-3、1-9）。
   // 因此解析结果不是一次定终身，短于下限时在 3s 内重试。
   let extraction = extractContent(doc);
+  let section = extraction.section;
   let paragraphs = extraction.paragraphs;
   let elements = extraction.elements;
   let totalChars = sumChars(paragraphs);
@@ -606,6 +630,7 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
 
       if (gotRealContainer || next.paragraphs.length > paragraphs.length) {
         extraction = next;
+        section = next.section;
         paragraphs = next.paragraphs;
         elements = next.elements;
         totalChars = sumChars(paragraphs);
@@ -639,5 +664,9 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     return paragraphs.slice();
   }
 
-  return { getSnapshot, getParagraphs, destroy };
+  function getSection(): string {
+    return section;
+  }
+
+  return { getSnapshot, getParagraphs, getSection, destroy };
 }

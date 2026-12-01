@@ -52,6 +52,8 @@ export interface ReaderHandle {
    * 放在句柄上而不是快照里，因为段落数组不该出现在每 200ms 轮询的消息里。
    */
   getParagraphs?(): Paragraph[];
+  /** 当前文章的分区名（T4-1）；取不到时返回「未分区」，不编造 */
+  getSection?(): string;
   destroy(): void;
 }
 
