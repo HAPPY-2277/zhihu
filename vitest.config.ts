@@ -11,7 +11,9 @@ export default defineConfig({
       include: [
         'src/shared/**/*.ts',
         'src/content/selectors.ts',
+        'src/content/pet/bubble.ts',
         'src/content/reader.ts',
+        'src/content/pet/machine.ts',
       ],
       thresholds: {
         lines: 90,
