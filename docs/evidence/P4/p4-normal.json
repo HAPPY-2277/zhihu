@@ -1,6 +1,6 @@
 {
   "mode": "normal",
-  "startedAt": "2026-12-01T18:46:11.587Z",
+  "startedAt": "2026-12-01T18:50:37.246Z",
   "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
   "title": "看山伴读 · 足迹宇宙",
   "empty": {
@@ -12,7 +12,7 @@
   "emptyShot": "p4-normal-empty.png",
   "demoBadge": "演示数据 · 非真实记录",
   "rendererBadge": "WebGL 3D",
-  "readyAt": 2303.600000023842,
+  "readyAt": 2341.899999976158,
   "stars": 4,
   "portrait": "今天在『职场』星系待了 80 分钟，点亮 4 颗星球",
   "insights": [
@@ -37,7 +37,7 @@
     "demoJsonBytes": 5346
   },
   "stageShot": "p4-normal-stage.png",
-  "reloadReadyAt": 271.89999997615814,
+  "reloadReadyAt": 275.5,
   "reloadRenderer": "WebGL 3D",
   "reloadStars": 4,
   "reloadDemoBadge": "演示数据 · 非真实记录",
