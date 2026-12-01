@@ -32,7 +32,7 @@ MUST 在读懂 §3 后确认当前阶段，只做该阶段范围内的事。
 ## 1. 开工前（按序执行）
 
 1. MUST 按序读 `docs/plan.md` §0「一页纸决策摘要」→ 本任务相关章节，再动代码。
-2. MUST NOT 假设仓库已有代码。当前状态：仅 `docs/`、`plan.md`、`material/`；无 git、无 `package.json`、无 `src/`。
+2. MUST NOT 假设仓库已有代码；MUST 先看 `src/` 与 `git log` 现状。当前状态（2026-12-01 修订：原文写「仅 `docs/`、`plan.md`、`material/`；无 git、无 `package.json`、无 `src/`」，P1 落地后已失效）：git 已初始化，`main` 停在 `f7f1a5d`，P1 代码全部在 `feat/p1-integration`，尚未合并。
 3. MUST 执行 `git status --short`、`git branch --show-current`。未初始化 git 时 MUST 先走 A4 申请。
 4. MUST 在同一回复内用 1–2 句说明：改什么、怎么验、对应哪个验收编号。此后常规操作不必反复请求确认。
 5. MUST 先查 `docs/` 再问人。影响功能范围、数据结构、验收口径的问题 MUST 问；其余 SHOULD 选简单方案并标注假设。
@@ -118,7 +118,7 @@ npm run typecheck        # tsc --noEmit
 npm test                 # 纯函数层单测（离线、不联网、不需密钥）
 ```
 
-实测（2026-11-30，P1 集成分支）：`dist/content.js` 7.75 KB、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。
+实测（2026-11-30，P1 集成分支）：`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。（2026-12-01 修订：原记 1.43 KB 为 P1 骨架首版产物，接入 reader 后为 7.75 KB，证据见 `docs/evidence/P1/B/build.txt`。）
 
 构建禁令：
 
