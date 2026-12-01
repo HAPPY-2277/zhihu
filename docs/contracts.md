@@ -83,9 +83,12 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 ### 1.4 content ↔ popup 消息
 
 - 请求：`{ type: 'zhpet:get-state' }`
-- 响应：`{ ok: true, snapshot: ReaderSnapshot }`；非注入页 / 未就绪：`{ ok: false, reason: IneligibleReason | 'not-ready' }`
+- 响应：`{ ok: true, snapshot: ReaderSnapshot, pet?: PetState }`；非注入页 / 未就绪：`{ ok: false, reason: IneligibleReason | 'not-ready' }`
+- 六态点按（验收 2-1 的判定方法需要调试面板逐态触发）：请求 `{ type: 'zhpet:debug-state', state: PetState }`，响应 `{ ok: true, pet: PetState }`；未挂桌宠时 `{ ok: false, reason: 'no-pet' }`。
 - 唯一消息监听注册在 `src/content/index.ts`，随页面实例卸载而移除；popup 打开期间每 250ms 轮询一次，关闭即停。
 - 只传快照，不共享可变状态；popup MUST NOT 读 content 的模块变量。
+
+> 修订：2026-12-01。`ok:true` 增加可选字段 `pet`；新增 `zhpet:debug-state` 与 `PetState`（定义在 `src/shared/types.ts`，避免 popup 为读一个状态把状态机打进包）。均为新增、可选，不改变既有字段语义。
 
 ### 1.5 不变量
 
@@ -166,13 +169,15 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 | key | 值类型 | 写入时机 | 清理 |
 |---|---|---|---|
 | `footprints:YYYY-MM-DD` | `FootprintDay` | 5s 或满 20 条批量 flush；`pagehide` 强制 flush | 14 天 |
-| `settings` | `Settings` | 用户改开关 / 告知卡“不再显示” | 不清理 |
+| `settings` | `Settings` | 用户改开关 / 告知卡“不再显示” / 拖动桌宠松手 | 不清理 |
 | `sessionId` | `string`（UUID v4） | 首次安装生成一次 | 不清理 |
 | `hookCache:<contentId>:<bucket>` | `HookCacheEntry` | 引子生成成功后写 | 14 天，随 `createdAt` 判定 |
 
 `FootprintSession` 字段沿用 `docs/plan.md` §2.4：`contentId / title / section / startTs / endTs / maxProgress / dwellMs / paragraphsRead`。
 
-`Settings` 覆盖：演示模式、桌宠开关、告知卡已读、契约版本。
+`Settings` 覆盖：演示模式、桌宠开关、告知卡已读、契约版本，以及可选的桌宠位置。
+
+> 修订：2026-12-01。`Settings` 增加可选字段 `petPosition?: { right: number; bottom: number }`（距视口右/下 px，拖动松手时写，缺省回落右下角 `{24,96}`）。属新增可选字段，向后兼容；不另开 key，遵守 E10「一个逻辑集合一个 key」。
 
 ### 3.3 约束
 

@@ -32,7 +32,7 @@ MUST 在读懂 §3 后确认当前阶段，只做该阶段范围内的事。
 ## 1. 开工前（按序执行）
 
 1. MUST 按序读 `docs/plan.md` §0「一页纸决策摘要」→ 本任务相关章节，再动代码。
-2. MUST NOT 假设仓库已有代码；MUST 先看 `src/` 与 `git log` 现状。当前状态（2026-12-01 修订：原文写「仅 `docs/`、`plan.md`、`material/`；无 git、无 `package.json`、无 `src/`」，P1 落地后已失效）：git 已初始化，`main` 停在 `f7f1a5d`，P1 代码全部在 `feat/p1-integration`，尚未合并。
+2. MUST NOT 假设仓库已有代码；MUST 先看 `src/` 与 `git log` 现状。当前状态（2026-12-01 第二次修订：`main` 已随 P1 合并推进到 `308c1cb`，P2 代码仍在 `feat/p1-integration`，未合 `main`）：git 已初始化，P1 已并入 `main`，P2（桌宠六态 / GIF / 气泡 / 拖拽 / 告知卡）在该分支上。
 3. MUST 执行 `git status --short`、`git branch --show-current`。未初始化 git 时 MUST 先走 A4 申请。
 4. MUST 在同一回复内用 1–2 句说明：改什么、怎么验、对应哪个验收编号。此后常规操作不必反复请求确认。
 5. MUST 先查 `docs/` 再问人。影响功能范围、数据结构、验收口径的问题 MUST 问；其余 SHOULD 选简单方案并标注假设。
@@ -91,7 +91,7 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/selectors.ts` | 全部选择器的唯一存放处 | E05 |
 | `src/content/reader.ts` | 正文切段、进度、阅读速率 | E01 |
 | `tests/content/` | `reader.ts` / `selectors.ts` 单测与覆盖率门禁 | E01、E05、§5 覆盖率 |
-| `src/content/pet/` | `machine.ts` 六态机、`gif.ts` 双 img 重播、`bubble.ts` 气泡 | E06 |
+| `src/content/pet/` | `machine.ts` 六态机、`gif.ts` 双 img 重播、`bubble.ts` 气泡、`drag.ts` 拖拽与位置夹取、`style.ts` 桌宠样式 | E06 |
 | `src/content/intent.ts` | 离开意图评分 | 权重表见 `plan.md` §2.2 |
 | `src/content/hook.ts` | 引子请求、缓存、降级 | E08–E09 |
 | `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理 | E10–E11 |

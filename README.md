@@ -30,12 +30,12 @@ npm run build:dashboard# → dist/dashboard/、dist/popup/
 npm run build          # 两条链顺序执行，产出可加载的 dist/
 npm run typecheck      # tsc --noEmit
 npm test               # 纯函数层单测（离线，无需密钥）
-npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / shared）
+npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / pet 纯函数部分）
 ```
 
 加载扩展：Chrome → `chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `dist/`。Chrome 158 起命令行 `--load-extension` 已移除，自动化实测用 CDP `Extensions.loadUnpacked`（见 `docs/evidence/P1/A/README.md`）。
 
-## 目录（P1 实际）
+## 目录（P2 实际）
 
 ```
 manifest.json                  MV3 清单（构建时拷进 dist/）
@@ -48,11 +48,11 @@ src/content/index.ts           注入入口、幂等挂载、SPA 生命周期
 src/content/host.ts            Shadow DOM 宿主 #zhpet-host
 src/content/selectors.ts       白名单、正文/标题/范围选择器（唯一存放处）
 src/content/reader.ts          正文切段、进度、阅读速率、降级
-src/content/pet/               六态状态机 machine、GIF 双帧 gif、气泡 bubble、样式
+src/content/pet/               六态状态机 machine、GIF 双帧 gif、气泡 bubble、拖拽 drag、样式
 src/content/notice.ts          首次使用告知卡（§0.7 三项内容 + 不再显示 / 停用）
 src/content/settings.ts        settings 读写（告知卡已读、桌宠开关）
-src/popup/                     调试面板（title/总字数/进度/速率/段落数）
-tests/content/                 reader / selectors / 桌宠单测
+src/popup/                     调试面板（title/总字数/进度/速率/段落数/桌宠状态 + 六态点按）
+tests/content/                 reader / selectors / 桌宠（machine / bubble / drag）单测
 src/dashboard/                 足迹宇宙占位入口（P4 建设）
 src/shared/types.ts            正文数据类型与 ReaderSnapshot 契约（v0.1）
 src/shared/messages.ts         content/background/popup 消息常量
