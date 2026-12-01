@@ -1,8 +1,8 @@
 // 六态状态机（plan §6 T2-1）。纯函数：状态 + 事件 → 新状态，时间一律由外部传，
 // 因此可离线单测、无 Date.now / 无随机（E07、R03）。
-import type { AnomalyKind } from '../../shared/types';
+import type { AnomalyKind, PetState } from '../../shared/types';
 
-export type PetState = 'greet' | 'idle' | 'wander' | 'working' | 'sleepy' | 'hook';
+export type { PetState };
 
 export const PET_STATES: readonly PetState[] = ['greet', 'idle', 'wander', 'working', 'sleepy', 'hook'];
 
@@ -62,7 +62,13 @@ export function transition(prev: PetSnapshot, event: PetEvent): PetSnapshot {
       if (prev.state === 'greet' && event.now - prev.since >= GREET_DURATION_MS) {
         return move(prev, 'idle', event.now);
       }
-      if (event.anomaly) return move(prev, 'sleepy', event.now);
+      // 只有 fast / revisit 是"人还在乱来"，直接把宠物压睡；
+      // slow 不参与触发：它和停滞计时说的是同一件事，而 reader 的 slow 只统计「完全滚出视口的
+      // 段落字数」，滚动几屏但段落没整段滚出去时 slow 会一直挂着。实测（2-3）就是它把 sleepy
+      // 锁死，恢复滚动 5s 也回不到 idle。停滞交给下面的 stalledMs 判定。
+      if (event.anomaly === 'fast' || event.anomaly === 'revisit') {
+        return move(prev, 'sleepy', event.now);
+      }
       if (event.stalledMs >= SLEEPY_AFTER_MS) return move(prev, 'sleepy', event.now);
       if (event.stalledMs >= WANDER_AFTER_MS) return move(prev, 'wander', event.now);
       // 恢复阅读：wander / sleepy 都回 idle（2-3：2s 内切回，MIN_DWELL 1.5s 可满足）

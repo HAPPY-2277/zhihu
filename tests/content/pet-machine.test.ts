@@ -90,6 +90,41 @@ describe('machine 六态迁移', () => {
     expect(next.state).toBe('sleepy');
   });
 
+  // 实测踩到的坑：reader 的 slow 只统计「整段滚出视口」的字数，滚动几屏但段落没整段离开时
+  // slow 会一直挂着，若拿它触发 sleepy，恢复滚动也永远睡不醒（2-3 首轮实测）
+  it('slow 不触发 sleepy，交给停滞计时', () => {
+    const next = transition(at('idle', 0), {
+      type: 'tick',
+      now: 20000,
+      stalledMs: 0,
+      anomaly: 'slow',
+      generating: false,
+    });
+    expect(next.state).toBe('idle');
+  });
+
+  it('slow 挂着时恢复滚动仍能回 idle', () => {
+    const next = transition(at('sleepy', 60000), {
+      type: 'tick',
+      now: 62000,
+      stalledMs: 0,
+      anomaly: 'slow',
+      generating: false,
+    });
+    expect(next.state).toBe('idle');
+  });
+
+  it('fast 进入 sleepy 后需等停速才回 idle', () => {
+    const next = transition(at('sleepy', 60000), {
+      type: 'tick',
+      now: 62000,
+      stalledMs: 0,
+      anomaly: 'fast',
+      generating: false,
+    });
+    expect(next.state).toBe('sleepy');
+  });
+
   it('生成中进 working，结束后回 idle', () => {
     const working = transition(at('idle', 0), {
       type: 'tick',
