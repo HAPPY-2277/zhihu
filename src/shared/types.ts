@@ -121,6 +121,18 @@ export interface FootprintDay {
   sessions: FootprintSession[];
 }
 
+/**
+ * 桌宠六态（plan §1.4）。定义在共享层而非 pet/machine.ts：
+ * popup 也要读当前状态（2-1 逐个点按判定），不该为了一个联合类型把状态机拖进 popup 包。
+ */
+export type PetState = 'greet' | 'idle' | 'wander' | 'working' | 'sleepy' | 'hook';
+
+/** 桌宠位置：距视口右/下的 px。缺省时用右下角默认位（plan §6 T2-5） */
+export interface PetPosition {
+  right: number;
+  bottom: number;
+}
+
 /** settings 的值 */
 export interface Settings {
   /** 演示模式：预录响应 / 种子数据必须在 UI 标注（R06） */
@@ -129,6 +141,8 @@ export interface Settings {
   petEnabled: boolean;
   /** 首次告知卡「不再显示」已勾选 */
   noticeAcked: boolean;
+  /** 拖拽后的位置；未拖动过则不写该字段（2-4） */
+  petPosition?: PetPosition;
   /** 契约版本，用于迁移判定 */
   schemaVersion: '0.1';
 }

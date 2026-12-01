@@ -9,7 +9,7 @@
   <body>
     <main>
       <header>
-        <h1>看山伴读 · P1 调试</h1>
+        <h1>看山伴读 · 调试面板</h1>
         <span id="status" class="status">读取中…</span>
       </header>
 
@@ -36,7 +36,23 @@
           <dt>段落数</dt>
           <dd id="paragraph-count">—</dd>
         </div>
+        <div class="row">
+          <dt>桌宠状态</dt>
+          <dd id="pet-state">—</dd>
+        </div>
       </dl>
+
+      <section class="probe">
+        <h2>状态逐个点按<span>（人工验 2-1）</span></h2>
+        <div class="probe-actions">
+          <button type="button" data-state="greet">打招呼</button>
+          <button type="button" data-state="idle">待机</button>
+          <button type="button" data-state="wander">晃悠</button>
+          <button type="button" data-state="working">电脑</button>
+          <button type="button" data-state="sleepy">瞌睡</button>
+          <button type="button" data-state="hook">运球</button>
+        </div>
+      </section>
 
       <footer>
         <span id="url" class="url">—</span>

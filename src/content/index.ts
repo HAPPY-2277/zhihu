@@ -3,13 +3,20 @@ import { HOST_ID, mountHost, type HostHandle } from './host';
 import { createReader } from './reader';
 import { shouldInject } from './selectors';
 import { createBubble, type Bubble } from './pet/bubble';
+import { applyPosition, attachDrag, clampPosition, DEFAULT_POSITION, type DragHandle } from './pet/drag';
 import { createPetView, type PetView } from './pet/gif';
-import { INITIAL, tickEvent, transition, type PetEvent, type PetSnapshot, type PetState } from './pet/machine';
+import { INITIAL, PET_STATES, tickEvent, transition, type PetEvent, type PetSnapshot, type PetState } from './pet/machine';
 import { PET_CSS } from './pet/style';
 import { createNotice, type NoticeHandle } from './notice';
 import { patchSettings, readSettings } from './settings';
-import { MSG_GET_STATE, MSG_NAVIGATION, type GetStateResponse } from '../shared/messages';
-import type { AnomalyKind, ReaderHandle } from '../shared/types';
+import {
+  MSG_DEBUG_STATE,
+  MSG_GET_STATE,
+  MSG_NAVIGATION,
+  type DebugStateResponse,
+  type GetStateResponse,
+} from '../shared/messages';
+import type { AnomalyKind, PetPosition, ReaderHandle } from '../shared/types';
 
 declare global {
   interface Window {
@@ -49,16 +56,27 @@ interface PageInstance {
   pet: PetView | null;
   bubble: Bubble | null;
   notice: NoticeHandle | null;
+  drag: DragHandle | null;
+  petPosition: PetPosition;
   machine: PetSnapshot;
   tickTimer: number;
   lastProgress: number;
   lastChangeAt: number;
   lastAnomaly: AnomalyKind | null;
+  /** 调试面板点按后的静默期：到期前不让 tick 把状态抢回去（2-1 人工逐个观察） */
+  debugHoldUntil: number;
 }
 
 let current: PageInstance | null = null;
 /** 告知卡「不再显示」状态：mount 是同步的，值在 bootstrap 里先读好 */
 let noticeAcked = false;
+/** 拖拽位置：同上，bootstrap 读盘后由每个实例复用 */
+let savedPosition: PetPosition = DEFAULT_POSITION;
+/**
+ * 本页已「停用」。只在内存里，不读盘：reconcile 每 200ms 跑一次，
+ * 若不拦住，unmount 之后下一轮立刻重新 mount，用户点了停用桌宠又冒出来（2-9）。
+ */
+let disabledForPage = false;
 
 function renderPet(instance: PageInstance): void {
   const { pet, bubble, machine } = instance;
@@ -94,10 +112,32 @@ function attachPet(instance: PageInstance, host: HostHandle): void {
   instance.bubble = bubble;
   instance.machine = INITIAL;
   instance.lastChangeAt = Date.now();
+
+  // 位置：先落盘值，再允许拖动（2-4）
+  instance.petPosition = clampPosition(savedPosition, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+  applyPosition(host.element, instance.petPosition);
+  instance.drag = attachDrag(pet.element, {
+    signal: instance.controller.signal,
+    getPosition: () => instance.petPosition,
+    onMove(pos) {
+      instance.petPosition = pos;
+      applyPosition(host.element, pos);
+    },
+    onDrop(pos) {
+      savedPosition = pos;
+      void patchSettings({ petPosition: pos });
+    },
+  });
+
   applyEvent(instance, { type: 'enter', now: Date.now() });
 
   instance.tickTimer = window.setInterval(() => {
     const now = Date.now();
+    // 调试静默期内冻结迁移，否则刚点出来的态 0.5s 就被 tick 抢走，人工没法逐个看
+    if (now < instance.debugHoldUntil) return;
     applyEvent(instance, tickEvent(now, { anomaly: instance.lastAnomaly }, now - instance.lastChangeAt));
   }, PET_TICK_MS);
 
@@ -109,6 +149,7 @@ function attachPet(instance: PageInstance, host: HostHandle): void {
       },
       onDisable() {
         noticeAcked = true;
+        disabledForPage = true;
         // 「停用」是持久开关：写盘后立刻拆掉本页实例（2-9）
         void patchSettings({ petEnabled: false, noticeAcked: true });
         unmount();
@@ -132,11 +173,14 @@ function mount(url: string): void {
     pet: null,
     bubble: null,
     notice: null,
+    drag: null,
+    petPosition: DEFAULT_POSITION,
     machine: INITIAL,
     tickTimer: 0,
     lastProgress: 0,
     lastChangeAt: 0,
     lastAnomaly: null,
+    debugHoldUntil: 0,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -167,6 +211,7 @@ function unmount(): void {
   current = null;
   if (instance.tickTimer) window.clearInterval(instance.tickTimer);
   instance.controller.abort();
+  instance.drag?.destroy();
   instance.notice?.destroy();
   instance.bubble?.destroy();
   instance.pet?.destroy();
@@ -175,6 +220,11 @@ function unmount(): void {
 
 function reconcile(): void {
   const url = location.href;
+
+  if (disabledForPage) {
+    unmount();
+    return;
+  }
 
   if (!shouldInject(url)) {
     unmount();
@@ -192,22 +242,39 @@ function getState(): GetStateResponse {
   }
   const snapshot = current.reader.getSnapshot();
   if (!snapshot.eligible) return { ok: false, reason: snapshot.reason ?? 'short' };
-  return { ok: true, snapshot };
+  const pet = current.pet?.currentState() ?? undefined;
+  return pet ? { ok: true, snapshot, pet } : { ok: true, snapshot };
+}
+
+/** 六态点按（2-1）：直接落到目标态并冻结 tick 一段时间，人工逐个看 GIF 与气泡 */
+function forceState(state: PetState): DebugStateResponse {
+  const instance = current;
+  if (!instance?.pet) return { ok: false, reason: 'no-pet' };
+  const now = Date.now();
+  instance.machine = { state, since: now };
+  instance.debugHoldUntil = now + 15000;
+  renderPet(instance);
+  return { ok: true, pet: state };
 }
 
 // 整页只注册一个消息监听：实例随 SPA 切换重建，监听器不随实例累积。
 function onMessage(
   message: unknown,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response?: GetStateResponse) => void,
+  sendResponse: (response?: GetStateResponse | DebugStateResponse) => void,
 ): void {
-  const type = (message as { type?: unknown } | null)?.type;
-  if (type === MSG_NAVIGATION) {
+  const payload = message as { type?: unknown; state?: unknown } | null;
+  if (payload?.type === MSG_NAVIGATION) {
     reconcile();
     return;
   }
-  if (type === MSG_GET_STATE) {
+  if (payload?.type === MSG_GET_STATE) {
     sendResponse(getState());
+    return;
+  }
+  if (payload?.type === MSG_DEBUG_STATE) {
+    const state = payload.state as PetState;
+    sendResponse(PET_STATES.includes(state) ? forceState(state) : { ok: false, reason: 'no-pet' });
   }
 }
 
@@ -221,6 +288,7 @@ async function bootstrap(): Promise<void> {
   // 「停用」是持久开关：关掉后不再注入（2-9）
   if (!settings.petEnabled) return;
   noticeAcked = settings.noticeAcked;
+  savedPosition = settings.petPosition ?? DEFAULT_POSITION;
 
   chrome.runtime.onMessage.addListener(onMessage);
   // E04：webNavigation 为主信号（background 转发），200ms 轮询兜底；不覆写 history.pushState。

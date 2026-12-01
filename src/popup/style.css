@@ -120,3 +120,42 @@ footer {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
+
+.probe {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f1f3;
+}
+
+.probe h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #646a73;
+}
+
+.probe h2 span {
+  font-weight: 400;
+  color: #a5a9b0;
+}
+
+.probe-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.probe-actions button {
+  padding: 6px 0;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2329;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.probe-actions button:hover {
+  border-color: #1f6feb;
+  color: #1f6feb;
+}

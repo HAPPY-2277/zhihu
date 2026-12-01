@@ -1,5 +1,6 @@
 // popup 调试面板：只读 content 快照，250ms 轮询，关闭即停（页面卸载自然停止）。
-import { MSG_GET_STATE, type GetStateResponse } from '../shared/messages';
+import { MSG_DEBUG_STATE, MSG_GET_STATE, type GetStateResponse } from '../shared/messages';
+import type { PetState } from '../shared/types';
 
 const POLL_INTERVAL_MS = 250;
 
@@ -16,8 +17,19 @@ const totalCharsEl = el('total-chars');
 const progressEl = el('progress');
 const charsPerSecEl = el('chars-per-sec');
 const paragraphCountEl = el('paragraph-count');
+const petStateEl = el('pet-state');
 const urlEl = el('url');
 const updatedEl = el('updated');
+
+/** 六态中文名：人工点按时要能一眼对上是哪一段 GIF */
+const PET_STATE_TEXT: Record<PetState, string> = {
+  greet: '打招呼',
+  idle: '待机',
+  wander: '晃悠',
+  working: '电脑',
+  sleepy: '瞌睡',
+  hook: '运球',
+};
 
 const REASON_TEXT: Record<string, string> = {
   unsupported: '当前页不适用：只回答页和专栏页生效。',
@@ -56,6 +68,7 @@ function setValues(values: {
   progress?: number;
   charsPerSec?: number;
   paragraphCount?: number;
+  pet?: PetState;
 }): void {
   titleEl.textContent = values.title ?? '—';
   totalCharsEl.textContent = values.totalChars === undefined ? '—' : String(values.totalChars);
@@ -65,6 +78,7 @@ function setValues(values: {
     values.charsPerSec === undefined ? '—' : `${values.charsPerSec.toFixed(1)} 字/秒`;
   paragraphCountEl.textContent =
     values.paragraphCount === undefined ? '—' : String(values.paragraphCount);
+  petStateEl.textContent = values.pet ? PET_STATE_TEXT[values.pet] : '—';
 }
 
 function showUnavailable(status: string, message: string): void {
@@ -112,8 +126,28 @@ async function tick(): Promise<void> {
     progress: response.snapshot.progress,
     charsPerSec: response.snapshot.charsPerSec,
     paragraphCount: response.snapshot.paragraphCount,
+    pet: response.pet,
   });
   updatedEl.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+/** 六态点按：只切展示态，不写 storage、不参与验收评分（2-1 人工判定） */
+async function forceState(state: PetState): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab?.id) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: MSG_DEBUG_STATE, state });
+    petStateEl.textContent = PET_STATE_TEXT[state];
+  } catch {
+    setMessage('内容脚本未响应：请确认当前页是知乎长文页。');
+  }
+}
+
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-state]')) {
+  button.addEventListener('click', () => {
+    const state = button.dataset.state as PetState | undefined;
+    if (state) void forceState(state);
+  });
 }
 
 let busy = false;
