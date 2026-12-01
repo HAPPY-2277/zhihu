@@ -12,9 +12,12 @@ export default defineConfig({
         'src/shared/**/*.ts',
         'src/content/selectors.ts',
         'src/content/intent.ts',
+        'src/content/hook.ts',
+        'src/content/hook-provider.ts',
         'src/content/pet/bubble.ts',
         'src/content/reader.ts',
         'src/content/pet/machine.ts',
+        'src/background/proxy.ts',
       ],
       thresholds: {
         lines: 90,
