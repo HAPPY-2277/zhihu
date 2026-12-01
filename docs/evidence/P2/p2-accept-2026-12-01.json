@@ -1,0 +1,162 @@
+{
+  "2-6": {
+    "hostDetached": true,
+    "hostParent": "HTML",
+    "diffCount": 0,
+    "diffSample": [],
+    "sheets": [
+      99,
+      99
+    ],
+    "styleTags": [
+      93,
+      93
+    ]
+  },
+  "2-9": {
+    "firstRunNotice": true,
+    "buttons": [
+      "停用",
+      "不再显示"
+    ],
+    "ackRemovedCard": true,
+    "ackStorage": true,
+    "disableRemovedHost": true,
+    "disableStillGoneAfter1_2s": true,
+    "disableStorage": {
+      "petEnabled": false
+    },
+    "staysOffAfterReload": true
+  },
+  "2-2": {
+    "greetMsFromDocReady": 0,
+    "idleMsFromDocReady": 4525,
+    "bubbleAtGreet": "我在这儿，你慢慢看",
+    "gifLoaded": true,
+    "bubbleHiddenAtIdle": true,
+    "navToDocReadyMs": 1914
+  },
+  "2-3": {
+    "sleepyAfterMs": 36175,
+    "backToIdleMs": 808,
+    "recoverTrace": [
+      "0ms:sleepy",
+      "250ms:sleepy",
+      "500ms:sleepy",
+      "750ms:idle"
+    ],
+    "stallTrace": [
+      "0s:idle",
+      "2s:idle",
+      "4s:wander",
+      "6s:wander",
+      "8s:wander",
+      "10s:wander",
+      "12s:wander",
+      "14s:wander"
+    ]
+  },
+  "2-1": {
+    "states": [
+      {
+        "requested": "greet",
+        "response": {
+          "ok": true,
+          "pet": "greet"
+        },
+        "actual": "greet",
+        "loaded": true,
+        "bubble": "我在这儿，你慢慢看"
+      },
+      {
+        "requested": "idle",
+        "response": {
+          "ok": true,
+          "pet": "idle"
+        },
+        "actual": "idle",
+        "loaded": true,
+        "bubble": "我在这儿，你慢慢看"
+      },
+      {
+        "requested": "wander",
+        "response": {
+          "ok": true,
+          "pet": "wander"
+        },
+        "actual": "wander",
+        "loaded": true,
+        "bubble": "眼睛歇会儿？"
+      },
+      {
+        "requested": "working",
+        "response": {
+          "ok": true,
+          "pet": "working"
+        },
+        "actual": "working",
+        "loaded": true,
+        "bubble": "让我琢磨琢磨"
+      },
+      {
+        "requested": "sleepy",
+        "response": {
+          "ok": true,
+          "pet": "sleepy"
+        },
+        "actual": "sleepy",
+        "loaded": true,
+        "bubble": "我先眯一会儿啊"
+      },
+      {
+        "requested": "hook",
+        "response": {
+          "ok": true,
+          "pet": "hook"
+        },
+        "actual": "hook",
+        "loaded": true,
+        "bubble": "给你留个话头"
+      }
+    ],
+    "consistent": 6,
+    "total": 6,
+    "imgCount": 2
+  },
+  "2-7": {
+    "switches": 200,
+    "nodesBefore": 8,
+    "nodesAfter": 8,
+    "imgBefore": 2,
+    "imgAfter": 2,
+    "hostCount": 1
+  },
+  "2-5": {
+    "clickBelowPet": 1,
+    "linkY": 731,
+    "petBoxBottom": 711,
+    "petBoxOwnsPointerInside": true
+  },
+  "2-4": {
+    "draggedTo": {
+      "x": 196,
+      "y": 116
+    },
+    "stored": {
+      "bottom": 563,
+      "right": 1088
+    },
+    "afterReload": {
+      "x": 196,
+      "y": 116
+    },
+    "driftPx": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "console": {
+    "count": 0,
+    "sample": []
+  }
+}
