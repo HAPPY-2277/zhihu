@@ -6,19 +6,24 @@
 - 阶段分工：`docs/p1-division.md`
 - 协作纪律：`AGENTS.md`（改代码前先读 §3 阶段锁与 §4 构建约束）
 
-## 当前状态（2026-12-01 10:20）
+## 当前状态（2026-12-01 16:20）
 
 P1「地基」已收口并合回 `main`：A 侧（构建链、注入宿主、幂等 / SPA 生命周期、popup）与 B 侧（`selectors.ts` / `reader.ts`、进度与速率、单测）已合流，`npm run typecheck`、`npm test`（50 例）与 `npm run build` 均通过。
 
 按用户 2026-12-01 指示，验收口径调整：1-5、1-7 改为用户口头确认，不再要求 DevTools 录屏/30s 实测；0-7、6-2、6-3、6-7/6-8 的视频部分同样改为口头确认。P6 演示视频仍按 M8 产出，只把“看片判定”改为口头确认。
 
-P2「看山实体」进行中：六态状态机、GIF 双帧切换、气泡、首次告知卡已落地，并在真实专栏页做了冒烟（`greet` 0.6s 出现、5s 后转 `idle`、停滞 41s 进 `sleepy`、告知卡两只按钮、自有 console 0 条）。拖拽与位置持久化、六态逐个点按、200 次切换内存尚未做，详见 `docs/acceptance/P2.md`。
+P2「看山实体」已收口：六态状态机、GIF 双帧切换、气泡、拖拽与位置持久化、首次告知卡均在真实专栏页取过数，判据见 `docs/acceptance/P2.md`。
+
+P3「引子引擎」进行中，采用本地 mock 通道（未配置代理，`source=template`）：离开意图检测（六信号 + 硬信号约束）、确定性门禁（锚定/剧透/去重/长度）、出站四字段白名单、Schema 硬校验、七步流水线（切片 → 张力点 → 生成 → 门禁 → 改写 → 缓存 → 降级）已落地，并接进 `content/index.ts`。真实知乎专栏页三个进度点各触发一次，产出三条不同引子，端到端 88–92ms、自有 console 零 error/零 warning（`docs/evidence/P3/hook-pipeline-machine-2026-12-01.md`）。缓存落盘、代理部署与真实模型、单篇限流（3-10）尚未做，详见 `docs/acceptance/P3.md`。
+
+配置代理后即可切真实模型：`settings.proxyEndpoint` 填自建代理地址（只放地址，密钥只在服务端）。缺省不联网，走本地模板。
 
 仍待处理：
 
-- 契约 §2 引子 Schema、§3 storage key 仍是 v0.1 草案，按计划 24:00 定稿 v1.0；
+- 契约 §2 引子 Schema、§3 storage key 仍是 v0.1 草案（新增字段均为可选，已登记修订）；
 - 1-5、1-7 只有口头确认，无实测数据；
-- P0 的 0-1 报名截图仍待补（按用户指示不阻塞 P1）。
+- P0 的 0-1 报名截图仍待补（按用户指示不阻塞 P1）；
+- P3 待做：T3-6 缓存落盘、T3-7 三场景真实演练、T3-9 分寸限流、T3-2 代理与真实 LLM（等 A1/A2）、3-4/3-5 人工盲评。
 
 ## 命令
 
@@ -50,9 +55,19 @@ src/content/selectors.ts       白名单、正文/标题/范围选择器（唯�
 src/content/reader.ts          正文切段、进度、阅读速率、降级
 src/content/pet/               六态状态机 machine、GIF 双帧 gif、气泡 bubble、拖拽 drag、样式
 src/content/notice.ts          首次使用告知卡（§0.7 三项内容 + 不再显示 / 停用）
-src/content/settings.ts        settings 读写（告知卡已读、桌宠开关）
+src/content/settings.ts        settings 读写（告知卡已读、桌宠开关、代理地址、匿名 sessionId）
+src/content/intent.ts          离开意图六信号评分（纯函数）
+src/content/intent-dom.ts      六信号 DOM 适配（事件归一化）
+src/content/hook.ts            引子七步流水线（切片/门禁/缓存/降级）
+src/content/hook-provider.ts   模型三步接口：本地 mock 与代理两种实现
+src/shared/content-id.ts       contentId = SHA-256(去参 URL) 前 16 位
+src/shared/deterministic.ts    门禁纯函数：锚定 / 剧透 / 3-gram 去重 / 长度 / 语气
+src/shared/outbound.ts         出站四字段白名单过滤器
+src/shared/schema.ts           引子 JSON Schema 手写校验
+src/background/proxy.ts        代理转发客户端（单 /hook、2.5s 超时、日志无正文）
 src/popup/                     调试面板（title/总字数/进度/速率/段落数/桌宠状态 + 六态点按）
-tests/content/                 reader / selectors / 桌宠（machine / bubble / drag）单测
+tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线单测
+tests/background/              代理转发单测（请求体四键、超时、日志无正文）
 src/dashboard/                 足迹宇宙占位入口（P4 建设）
 src/shared/types.ts            正文数据类型与 ReaderSnapshot 契约（v0.1）
 src/shared/messages.ts         content/background/popup 消息常量

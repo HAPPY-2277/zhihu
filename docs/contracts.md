@@ -61,7 +61,10 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 | 成员 | 语义 |
 |---|---|
 | `getSnapshot(): ReaderSnapshot` | 返回当前快照，必须是纯 JSON 对象（每次调用返回新对象，调用方 MAY 缓存） |
+| `getParagraphs?(): Paragraph[]` | 返回当前正文段落的浅拷贝（调用方 MUST NOT 修改）；可选成员 |
 | `destroy(): void` | 幂等：断开 observer、移除监听、清定时器；之后 MUST NOT 再触发 `onUpdate` |
+
+> 修订：2026-12-01（T3-3）。新增可选成员 `getParagraphs()`——未读窗口切片需要原文，而段落数组不能进每 200ms 轮询的快照。新增可选成员不改变既有字段语义；reader 返回 `slice()` 拷贝，避免调用方拿到会随重解析漂移的数组。
 
 ### 1.2 切段与注入判定
 
@@ -89,6 +92,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 - 只传快照，不共享可变状态；popup MUST NOT 读 content 的模块变量。
 
 > 修订：2026-12-01。`ok:true` 增加可选字段 `pet`；新增 `zhpet:debug-state` 与 `PetState`（定义在 `src/shared/types.ts`，避免 popup 为读一个状态把状态机打进包）。均为新增、可选，不改变既有字段语义。
+>
+> 修订：2026-12-01（T3-3）。新增 `ok:true` 可选字段 `hook`（最近一次引子的 `{text, source, cached}`，不含正文与锚点）与 content → background 消息 `zhpet:hook-request`（`{endpoint, action: 'tension'|'generate'|'rewrite', payload: OutboundPayload}`，响应 `{ok:true,data}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'}`）。background 只转发、不缓存。
 
 ### 1.5 不变量
 
@@ -178,6 +183,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 `Settings` 覆盖：演示模式、桌宠开关、告知卡已读、契约版本，以及可选的桌宠位置。
 
 > 修订：2026-12-01。`Settings` 增加可选字段 `petPosition?: { right: number; bottom: number }`（距视口右/下 px，拖动松手时写，缺省回落右下角 `{24,96}`）。属新增可选字段，向后兼容；不另开 key，遵守 E10「一个逻辑集合一个 key」。
+>
+> 修订：2026-12-01（T3-3）。`Settings` 再增可选字段 `proxyEndpoint?: string`（自建代理基址，只放地址不放任何密钥）。缺省表示未部署 → content 走本地 mock provider，不发起网络请求；配置后走 `background/proxy.ts` 转发。`sessionId` 沿用既有 key，首次安装生成 UUID v4。
 
 ### 3.3 约束
 

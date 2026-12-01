@@ -92,13 +92,16 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/reader.ts` | 正文切段、进度、阅读速率 | E01 |
 | `tests/content/` | `reader.ts` / `selectors.ts` 单测与覆盖率门禁 | E01、E05、§5 覆盖率 |
 | `src/content/pet/` | `machine.ts` 六态机、`gif.ts` 双 img 重播、`bubble.ts` 气泡、`drag.ts` 拖拽与位置夹取、`style.ts` 桌宠样式 | E06 |
-| `src/content/intent.ts` | 离开意图评分 | 权重表见 `plan.md` §2.2 |
-| `src/content/hook.ts` | 引子请求、缓存、降级 | E08–E09 |
-| `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理 | E10–E11 |
+| `src/content/intent.ts` | 离开意图评分（纯函数） | 权重表见 `plan.md` §2.2 |
+| `src/content/intent-dom.ts` | 六信号 DOM 适配：事件归一化后喂打分器 | E01、T3-1 |
+| `src/content/hook.ts` | 引子七步流水线：切片 / 门禁 / 缓存 / 降级 | E08–E09 |
+| `src/content/hook-provider.ts` | 模型三步接口与两种实现（本地 mock、代理） | E08、§0.7 |
+| `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理转发客户端 | E10–E11 |
 | `src/shared/schema.ts` | 引子 JSON Schema + 版本号 | E08 |
 | `src/shared/types.ts` | P1 正文数据类型与 `ReaderSnapshot` 契约（A 建占位，B 定稿） | 1-2、1-8 |
 | `src/shared/messages.ts` | content / background / popup 消息常量与类型 | 单一来源，popup 只读快照 |
 | `src/shared/deterministic.ts` | 纯函数层：锚定 / 剧透 / 去重 / 长度 | E07 |
+| `src/shared/content-id.ts` | contentId = SHA-256(去参 URL) 前 16 位 hex | 契约 §2.2 |
 | `src/shared/storage.ts` | 分 key 存储、批量 flush | E10 |
 | `src/dashboard/` | 足迹宇宙（React + Three.js） | E13 |
 | `src/popup/` | 状态面板 + 演示模式开关 | R06 |
@@ -118,7 +121,7 @@ npm run typecheck        # tsc --noEmit
 npm test                 # 纯函数层单测（离线、不联网、不需密钥）
 ```
 
-实测（2026-11-30，P1 集成分支）：`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。（2026-12-01 修订：原记 1.43 KB 为 P1 骨架首版产物，接入 reader 后为 7.75 KB，证据见 `docs/evidence/P1/B/build.txt`。）
+实测（2026-12-01，P3 集成分支，接入意图与七步流水线后）：`dist/content.js` 34942 B（34.1 KiB，gzip 13653 B）、`dist/background.js` 1707 B（1.7 KiB）；距 150KB 上限仍有 3/4 余量，增长来自 `hook.ts` 与本地 mock provider（模板文案与降级链属交付物，不属调试代码）。P1 首版实测：`dist/content.js` 7.75 KB（gzip 3.53 KB）、`dist/background.js` 0.32 KB；`npm run build` 先 content 链（会清空 `dist/`）再 dashboard 链，故构建后 `dist/manifest.json` 由 `scripts/copy-manifest.mjs` 落位。（2026-12-01 修订：原记 1.43 KB 为 P1 骨架首版产物，接入 reader 后为 7.75 KB，证据见 `docs/evidence/P1/B/build.txt`。）
 
 构建禁令：
 

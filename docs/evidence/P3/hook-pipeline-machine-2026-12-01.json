@@ -1,0 +1,105 @@
+{
+  "ranAt": "2026-12-01T16:07:28.366Z",
+  "article": "https://zhuanlan.zhihu.com/p/713794852",
+  "chrome": "Chrome/151.0.7922.109",
+  "provider": "mock-local-v1（未配置代理，source=template）",
+  "results": [
+    {
+      "label": "约 55% 回退",
+      "mode": "rewind",
+      "ratio": 0.55,
+      "progressBefore": 0,
+      "progressAtTrigger": 0.32998911434994554,
+      "progressAfter": 0.32998911434994554,
+      "petAfter": "working",
+      "scrollInfo": {
+        "max": 33028,
+        "y": 18165,
+        "height": 33827
+      },
+      "bubbleText": "还剩七成没看，后头那段把前头的话拧了个弯。",
+      "latencyMs": 92,
+      "hostDataset": {
+        "hookSource": "template",
+        "hookDegrade": "",
+        "hookCached": "false",
+        "hookWindowTo": "108",
+        "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0"
+      },
+      "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0",
+      "hookFromState": {
+        "text": "还剩七成没看，后头那段把前头的话拧了个弯。",
+        "source": "template",
+        "cached": false
+      }
+    },
+    {
+      "label": "约 80% 回退",
+      "mode": "rewind",
+      "ratio": 0.8,
+      "progressBefore": 0,
+      "progressAtTrigger": 0.4800000070962517,
+      "progressAfter": 0.4800000070962517,
+      "petAfter": "working",
+      "scrollInfo": {
+        "max": 33028,
+        "y": 26422,
+        "height": 33827
+      },
+      "bubbleText": "还剩五成，后头有个转折，你先别急着走。",
+      "latencyMs": 88,
+      "hostDataset": {
+        "hookSource": "template",
+        "hookDegrade": "",
+        "hookCached": "false",
+        "hookWindowTo": "132",
+        "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0"
+      },
+      "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0",
+      "hookFromState": {
+        "text": "还剩五成，后头有个转折，你先别急着走。",
+        "source": "template",
+        "cached": false
+      }
+    },
+    {
+      "label": "到底",
+      "mode": "bottom",
+      "ratio": 1,
+      "progressBefore": 0,
+      "progressAtTrigger": 1,
+      "progressAfter": 1,
+      "petAfter": "working",
+      "scrollInfo": {
+        "max": 33028,
+        "y": 33028,
+        "height": 33827
+      },
+      "bubbleText": "还剩一成，后头有个转折，你先别急着走。",
+      "latencyMs": 91,
+      "hostDataset": {
+        "hookSource": "template",
+        "hookDegrade": "",
+        "hookCached": "false",
+        "hookWindowTo": "158",
+        "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0"
+      },
+      "hookSteps": "slice:0,cache!:0,tension:0,generate:0,schema:0,gate:0,rewrite:0",
+      "hookFromState": {
+        "text": "还剩一成，后头有个转折，你先别急着走。",
+        "source": "template",
+        "cached": false
+      }
+    }
+  ],
+  "ownConsole": [
+    "info: [zhpet] 未配置代理或处于演示模式，引子由本地模板产出（source=template）",
+    "debug: [zhpet-hook] cache 0ms miss",
+    "info: [zhpet] 未配置代理或处于演示模式，引子由本地模板产出（source=template）",
+    "debug: [zhpet-hook] cache 0ms miss",
+    "info: [zhpet] 未配置代理或处于演示模式，引子由本地模板产出（source=template）",
+    "debug: [zhpet-hook] cache 0ms miss"
+  ],
+  "distinctTexts": 3,
+  "distinctBubbleTexts": 3
+}
