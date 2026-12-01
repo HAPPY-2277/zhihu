@@ -10,7 +10,17 @@ import { PET_CSS } from './pet/style';
 import { createNotice, type NoticeHandle } from './notice';
 import { patchSettings, readSessionId, readSettings } from './settings';
 import { attachIntent } from './intent-dom';
-import { createHookPipeline, createMemoryHookCache, type HookPipeline } from './hook';
+import { createHookPipeline, type HookPipeline } from './hook';
+import { createPersistentHookCache } from './hook-cache';
+import {
+  createHookLimitStore,
+  EMPTY_LIMIT_STATE,
+  evaluateHookLimit,
+  recordHookShown,
+  type HookLimitState,
+  type HookLimitStore,
+} from './limits';
+import { chromeLocalArea } from '../shared/storage';
 import { createMockProvider, createProxyProvider, type HookProvider } from './hook-provider';
 import { HOOK_MAX_CHARS } from '../shared/deterministic';
 import { contentIdFromUrl } from '../shared/content-id';
@@ -94,7 +104,11 @@ let savedPosition: PetPosition = DEFAULT_POSITION;
 let disabledForPage = false;
 /** 引子流水线：整页一个（缓存跨实例复用），provider 在 bootstrap 时按配置选定 */
 let pipeline: HookPipeline | null = null;
-const hookCache = createMemoryHookCache();
+/** T3-6：缓存落盘后跨页复用；bootstrap 时水合，未水合前不触发引子 */
+let hookCache: ReturnType<typeof createPersistentHookCache> | null = null;
+/** T3-9：限流状态在内存里同步判定，展示后异步落盘（R02） */
+let hookLimitStore: HookLimitStore | null = null;
+let limitState: HookLimitState = EMPTY_LIMIT_STATE;
 
 function renderPet(instance: PageInstance): void {
   const { pet, bubble, machine } = instance;
@@ -123,7 +137,7 @@ function applyEvent(instance: PageInstance, event: PetEvent): void {
  * 失败与降级都不在这里判：流水线保证「要么有文案，要么明确没有」，这里只负责展示。
  */
 async function fireHook(instance: PageInstance): Promise<void> {
-  if (!pipeline || instance.generating) return;
+  if (!pipeline || !hookCache || instance.generating) return;
   const snapshot = instance.reader?.getSnapshot();
   if (!snapshot?.eligible) return;
 
@@ -132,9 +146,21 @@ async function fireHook(instance: PageInstance): Promise<void> {
 
   instance.generating = true;
   const hookStartedAt = Date.now();
-  applyEvent(instance, { type: 'hook-start', now: hookStartedAt });
   try {
     const contentId = await instance.contentId;
+    // R02：单篇第 3 次与全局 30 分钟冷却 MUST 拦在生成前，省额度也不打扰
+    const decision = evaluateHookLimit(limitState, contentId, hookStartedAt);
+    if (!decision.allowed) {
+      if (instance.host) {
+        instance.host.element.dataset.hookBlocked = decision.reason;
+        instance.host.element.dataset.hookCount = String(decision.count);
+      }
+      console.debug('[zhpet-hook] blocked', decision.reason, `count=${decision.count}`);
+      return;
+    }
+    if (instance.host) instance.host.element.dataset.hookBlocked = '';
+
+    applyEvent(instance, { type: 'hook-start', now: hookStartedAt });
     const result = await pipeline.run({
       contentId,
       title: snapshot.title,
@@ -145,6 +171,9 @@ async function fireHook(instance: PageInstance): Promise<void> {
     if (!hook || !instance.bubble) return;
 
     instance.lastHook = { text: hook.text, source: result.source, cached: result.cached };
+    // 真正上屏后才记账：降级到保底也算展示，它同样占用了「这条线索还没说完」的位置
+    limitState = recordHookShown(limitState, contentId, Date.now());
+    void hookLimitStore?.save(limitState);
     // 机器取数用：data 属性暴露来源与降级原因，主世界可读，不进正文
     if (instance.host) {
       instance.host.element.dataset.hookSource = result.source;
@@ -388,6 +417,15 @@ async function bootstrap(): Promise<void> {
   noticeAcked = settings.noticeAcked;
   savedPosition = settings.petPosition ?? DEFAULT_POSITION;
 
+  // T3-6：先把盘上缓存水合进内存，运行时命中走同步路径、不碰异步存储（≤200ms）
+  const cache = createPersistentHookCache({ area: chromeLocalArea() });
+  const hydration = await cache.hydrate();
+  hookCache = cache;
+  // T3-9：限流状态从盘上恢复；读失败按空状态处理，宁可少出一条也不越红线
+  hookLimitStore = createHookLimitStore(chromeLocalArea());
+  limitState = await hookLimitStore.load();
+  console.debug('[zhpet] hook cache', `loaded=${hydration.loaded}`, `pruned=${hydration.pruned}`);
+
   // 未配置代理（或演示模式）走本地 mock：不联网、不花额度，产物标记为 template（R06）
   let provider: HookProvider;
   if (settings.demoMode || !settings.proxyEndpoint) {
@@ -398,7 +436,7 @@ async function bootstrap(): Promise<void> {
   }
   pipeline = createHookPipeline({
     provider,
-    cache: hookCache,
+    cache,
     log: (entry) => {
       // 只记步骤、耗时与计数；正文与文案不进日志（§0.7）
       if (!entry.ok || entry.step === 'cache') console.debug('[zhpet-hook]', entry.step, `${entry.ms}ms`, entry.note ?? '');

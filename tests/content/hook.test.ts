@@ -157,6 +157,30 @@ describe('七步流水线（本地 mock provider）', () => {
     expect(calls.generate).toBe(1);
   });
 
+  it('缓存命中在 200ms 内返回，且不发第二次生成（3-6 完成信号）', async () => {
+    const base = createMockProvider();
+    let generateCalls = 0;
+    const provider: HookProvider = {
+      ...base,
+      generateHooks: async (input) => {
+        generateCalls += 1;
+        // 模拟真实模型延迟：首次必须等，命中缓存后不允许再等
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return base.generateHooks(input);
+      },
+    };
+    const pipeline = createHookPipeline({ provider, cache: createMemoryHookCache() });
+    await pipeline.run(runInput(0.42));
+
+    const startedAt = performance.now();
+    const hit = await pipeline.run(runInput(0.42));
+    const elapsed = performance.now() - startedAt;
+
+    expect(hit.cached).toBe(true);
+    expect(generateCalls).toBe(1);
+    expect(elapsed).toBeLessThan(200);
+  });
+
   it('同输入跑两次文案一致（3-6 的离线前置）', async () => {
     const pipelineA = createHookPipeline({ provider: createMockProvider(), cache: createMemoryHookCache() });
     const pipelineB = createHookPipeline({ provider: createMockProvider(), cache: createMemoryHookCache() });

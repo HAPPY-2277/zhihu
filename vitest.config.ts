@@ -13,6 +13,8 @@ export default defineConfig({
         'src/content/selectors.ts',
         'src/content/intent.ts',
         'src/content/hook.ts',
+        'src/content/hook-cache.ts',
+        'src/content/limits.ts',
         'src/content/hook-provider.ts',
         'src/content/pet/bubble.ts',
         'src/content/reader.ts',
