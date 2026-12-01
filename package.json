@@ -6,7 +6,7 @@
   "description": "看山伴读：知乎长文阅读陪伴 Chrome 扩展",
   "scripts": {
     "dev": "vite --config vite.dashboard.config.ts",
-    "build:content": "vite build --config vite.content.config.ts && vite build --config vite.background.config.ts && node scripts/copy-manifest.mjs",
+    "build:content": "vite build --config vite.content.config.ts && vite build --config vite.background.config.ts && node scripts/copy-manifest.mjs && node scripts/copy-assets.mjs",
     "build:dashboard": "vite build --config vite.dashboard.config.ts",
     "build": "npm run build:content && npm run build:dashboard",
     "typecheck": "tsc --noEmit",

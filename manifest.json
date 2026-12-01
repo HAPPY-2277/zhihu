@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "description": "在知乎长文读到一半时，让刘看山递一个不剧透的引子。",
   "minimum_chrome_version": "120",
-  "permissions": ["webNavigation", "storage"],
+  "permissions": [
+    "webNavigation",
+    "storage"
+  ],
   "host_permissions": [
     "https://www.zhihu.com/question/*",
     "https://zhuanlan.zhihu.com/p/*"
@@ -22,8 +25,21 @@
         "https://www.zhihu.com/question/*/answer/*",
         "https://zhuanlan.zhihu.com/p/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/liukanshan/*.gif"
+      ],
+      "matches": [
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*"
+      ]
     }
   ]
 }
