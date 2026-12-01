@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_DAY_SESSIONS,
   aggregateDay,
+  aggregateWeek,
   dayKeyOf,
   footprintKeyOf,
   isFootprintKey,
@@ -9,6 +10,7 @@ import {
   mergeSession,
   parseFootprintDay,
   pruneFootprintKeys,
+  rhythmOf,
 } from '../../src/shared/footprint';
 import type { FootprintDay, FootprintSession } from '../../src/shared/types';
 
@@ -129,6 +131,52 @@ describe('aggregateDay', () => {
   it('分区名相同但大小写不同的不合并（知乎分区是中文，不做归一化）', () => {
     const aggregate = aggregateDay(day([session({ section: 'AI' }), session({ contentId: 'x', section: 'ai' })]));
     expect(aggregate.topSections).toHaveLength(2);
+  });
+
+  it('阅读节奏按段/分钟分三档，三项之和等于会话数', () => {
+    const aggregate = aggregateDay(
+      day([
+        session({ contentId: 'slow', dwellMs: 60_000, paragraphsRead: 1 }),
+        session({ contentId: 'steady', dwellMs: 60_000, paragraphsRead: 4 }),
+        session({ contentId: 'fast', dwellMs: 60_000, paragraphsRead: 10 }),
+        session({ contentId: 'zero', dwellMs: 0, paragraphsRead: 0 }),
+      ]),
+    );
+    expect(aggregate.rhythm).toEqual({ immersive: 2, steady: 1, skimming: 1 });
+    expect(aggregate.avgParagraphsPerMin).toBeCloseTo(15 / 3);
+  });
+
+  it('rhythmOf 的边界：低于 2 段/分算沉浸，6 段/分仍算匀速', () => {
+    expect(rhythmOf(session({ dwellMs: 60_000, paragraphsRead: 1.9 }))).toBe('immersive');
+    expect(rhythmOf(session({ dwellMs: 60_000, paragraphsRead: 2 }))).toBe('steady');
+    expect(rhythmOf(session({ dwellMs: 60_000, paragraphsRead: 6 }))).toBe('steady');
+    expect(rhythmOf(session({ dwellMs: 60_000, paragraphsRead: 6.1 }))).toBe('skimming');
+  });
+});
+
+describe('aggregateWeek', () => {
+  const now = new Date(2026, 11, 2, 10, 0).getTime();
+
+  it('按日期升序补零，缺数据的日子仍在折线上', () => {
+    const week = aggregateWeek(
+      [
+        day([session({ section: '科技', dwellMs: 60_000, maxProgress: 1 })], '2026-11-30'),
+        day([session({ contentId: 'b', section: '心理', dwellMs: 30_000, maxProgress: 0.5 })], '2026-12-02'),
+      ],
+      now,
+      3,
+    );
+    expect(week.days.map((point) => point.date)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02']);
+    expect(week.days[1]).toEqual({ date: '2026-12-01', dwellMs: 0, sessions: 0, articles: 0 });
+    expect(week.totals).toEqual({ dwellMs: 90_000, sessions: 2, articles: 2, avgProgress: 0.75 });
+    expect(week.sections.map((item) => item.section)).toEqual(['科技', '心理']);
+  });
+
+  it('全空也返回完整的天列表，totals 归零', () => {
+    const week = aggregateWeek([], now, 7);
+    expect(week.days).toHaveLength(7);
+    expect(week.totals).toEqual({ dwellMs: 0, sessions: 0, articles: 0, avgProgress: 0 });
+    expect(week.sections).toEqual([]);
   });
 });
 

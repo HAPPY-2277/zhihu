@@ -7,6 +7,7 @@
  * 部署 MUST 先获批准（AGENTS §9 A2），本仓库当前只提交代码、不提交部署地址。
  */
 import { createHookHandler } from './handler.ts';
+import { createNeighborsHandler } from './neighbors.ts';
 
 export interface WorkerEnv {
   LLM_API_KEY?: string;
@@ -14,10 +15,17 @@ export interface WorkerEnv {
   LLM_MODEL?: string;
   LLM_TIMEOUT_MS?: string;
   ALLOWED_ORIGIN?: string;
+  /** 知乎搜索开放接口的 access secret，只在本 Worker 环境变量里（MUST NOT 进仓库） */
+  ZHIHU_ACCESS_SECRET?: string;
+  ZHIHU_API_BASE?: string;
 }
 
 export default {
   fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    if (path === '/neighbors') {
+      return createNeighborsHandler({ env: env as Record<string, string | undefined> })(request);
+    }
     return createHookHandler({ env: env as Record<string, string | undefined> })(request);
   },
 };

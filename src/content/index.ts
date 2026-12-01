@@ -44,6 +44,8 @@ declare global {
 const POLL_INTERVAL_MS = 200;
 /** 停滞判定与状态机 tick 的节拍；状态机本身是纯函数，时间由这里给 */
 const PET_TICK_MS = 500;
+/** 阅读会话的中间落盘间隔：与契约 §3.2「5s 批量 flush」对齐，整页导航时最多丢一个周期 */
+const SESSION_CHECKPOINT_MS = 5_000;
 
 // P2 只允许硬编码占位文本，MUST NOT 生成引子文案（plan §6 context_header）
 const PLACEHOLDER: Record<PetState, string> = {
@@ -94,6 +96,8 @@ interface PageInstance {
   hookShowTimer: number;
   /** 阅读会话采集（T4-1）：只记停留与进度，不落正文 */
   tracker: SessionTrackerHandle | null;
+  /** 会话中间落盘的定时器（15s 一次），unmount 时清掉 */
+  checkpointTimer: number;
 }
 
 let current: PageInstance | null = null;
@@ -302,6 +306,7 @@ function mount(url: string): void {
     hookTimer: 0,
     hookShowTimer: 0,
     tracker: null,
+    checkpointTimer: 0,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -314,6 +319,11 @@ function mount(url: string): void {
         instance.lastChangeAt = Date.now();
       }
       instance.lastAnomaly = snapshot.anomaly;
+      // 机器取数用：进度与「是否已开始采集」写在宿主 dataset 上，页面可见、不进正文
+      if (instance.host) {
+        instance.host.element.dataset.progress = snapshot.progress.toFixed(3);
+        instance.host.element.dataset.eligible = String(snapshot.eligible);
+      }
       if (snapshot.eligible) {
         // 会话在「正文合格」后才开始：不合格的页面不该留下足迹
         if (!instance.tracker) {
@@ -321,6 +331,7 @@ function mount(url: string): void {
             onEnd: (session) => footprintStore?.record(session),
           });
           instance.tracker = tracker;
+          if (instance.host) instance.host.element.dataset.tracked = '1';
           void instance.contentId.then((contentId) => {
             tracker.start({
               contentId,
@@ -335,6 +346,7 @@ function mount(url: string): void {
         }
       }
       if (snapshot.eligible && !instance.host) instance.host = mountHost();
+      if (instance.host && instance.tracker) instance.host.element.dataset.tracked = '1';
       if (instance.host && !instance.pet) attachPet(instance, instance.host);
     },
   });
@@ -353,6 +365,31 @@ function mount(url: string): void {
     },
   });
 
+  // 关页 / 进 bfcache 前把停留落一段：只靠 unmount 会丢掉最后一段（4-1 的停留偏差）
+  window.addEventListener(
+    'pagehide',
+    () => {
+      instance.tracker?.checkpoint();
+      void footprintStore?.flush();
+    },
+    { signal: controller.signal },
+  );
+  // 长文阅读中途也落一次：崩溃或强杀进程时，最多只丢一个周期，而不是整篇
+  instance.checkpointTimer = window.setInterval(() => {
+    instance.tracker?.checkpoint();
+    void footprintStore?.flush();
+  }, SESSION_CHECKPOINT_MS);
+  // 切标签页 / 关窗前立刻落一次：pagehide 的异步写入在整页导航时可能被中断
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState !== 'hidden') return;
+      instance.tracker?.checkpoint();
+      void footprintStore?.flush();
+    },
+    { signal: controller.signal },
+  );
+
   current = instance;
 }
 
@@ -364,6 +401,7 @@ function unmount(): void {
   instance.tracker?.end();
   instance.tracker = null;
   if (instance.tickTimer) window.clearInterval(instance.tickTimer);
+  if (instance.checkpointTimer) window.clearInterval(instance.checkpointTimer);
   if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
   if (instance.hookShowTimer) window.clearTimeout(instance.hookShowTimer);
   instance.controller.abort();

@@ -24,6 +24,8 @@ export interface SessionTrackerOptions {
 export interface SessionTrackerHandle {
   start(info: SessionInfo): void;
   update(input: { progress: number; paragraphCount: number }): void;
+  /** 中途落一段（pagehide 用）：只报上次之后的增量停留，避免与最终 end 重复计数 */
+  checkpoint(): void;
   /** 收尾并回调；多次调用只回调一次 */
   end(): void;
   readonly active: boolean;
@@ -39,6 +41,8 @@ export function createSessionTracker(options: SessionTrackerOptions = {}): Sessi
   let dwellMs = 0;
   let maxProgress = 0;
   let paragraphsRead = 0;
+  /** 已经通过 checkpoint 报过的停留，end 只补差额；否则关页前报一次、收尾再报一次会翻倍 */
+  let reportedDwellMs = 0;
 
   const visible = (): boolean => doc.visibilityState !== 'hidden';
 
@@ -91,6 +95,7 @@ export function createSessionTracker(options: SessionTrackerOptions = {}): Sessi
       dwellMs = 0;
       maxProgress = 0;
       paragraphsRead = 0;
+      reportedDwellMs = 0;
     },
     update(input) {
       if (!info) return;
@@ -99,6 +104,17 @@ export function createSessionTracker(options: SessionTrackerOptions = {}): Sessi
       const count = Math.max(0, Math.round(input.paragraphCount * maxProgress));
       paragraphsRead = Math.max(paragraphsRead, count);
     },
+    checkpoint() {
+      if (!info) return;
+      accumulate();
+      const delta = dwellMs - reportedDwellMs;
+      if (delta < MIN_DWELL_MS) return;
+      const session = build();
+      if (!session) return;
+      session.dwellMs = Math.round(delta);
+      reportedDwellMs = dwellMs;
+      options.onEnd?.(session);
+    },
     end() {
       if (!info) return;
       accumulate();
@@ -106,6 +122,10 @@ export function createSessionTracker(options: SessionTrackerOptions = {}): Sessi
       doc.removeEventListener?.('visibilitychange', onVisibilityChange);
       info = null;
       lastTick = 0;
+      if (session && reportedDwellMs > 0) {
+        session.dwellMs = Math.max(0, Math.round(dwellMs - reportedDwellMs));
+      }
+      reportedDwellMs = 0;
       // 太短的停留（含打开即关闭）不落盘，避免「点开就关」污染日统计
       if (session && session.dwellMs >= MIN_DWELL_MS && options.onEnd) options.onEnd(session);
     },

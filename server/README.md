@@ -1,9 +1,21 @@
 # 代理服务（server/）
 
-最小 `/hook` 端点：接收扩展出站的四字段载荷（`contentId / title / sessionId / paragraphs`），
-调用 OpenAI 兼容的 LLM，返回结构化草稿。**密钥只在服务端环境变量里**，仓库与扩展产物中零命中。
+最小 `/hook` 与 `/neighbors` 两个端点：
+
+- `/hook`：接收扩展出站的四字段载荷（`contentId / title / sessionId / paragraphs`），调用 OpenAI 兼容的 LLM，返回结构化草稿。
+- `/neighbors`：用帖子标题调知乎搜索开放接口，返回「知识图谱邻居」（只透出公开展示字段）。
+
+**密钥只在服务端环境变量里**，仓库与扩展产物中零命中。
 
 ## 接口
+
+`GET /neighbors?q=<标题>&count=5`
+
+成功响应：`{ "ok": true, "data": { "items": [{ "title", "url", "excerpt", "votes", "comments", "author" }] } }`
+
+- `q` 必填，≤120 字；`count` 1–8，默认 5。
+- 只返回知乎站内 https 链接；上游失败返回 502，超时 504，缺密钥 500 `server-config`，参数错误 400。
+- 日志只有 `status / count / ms / error`，**Query 与结果标题都不进日志**（Query 是用户正在读的帖子标题）。
 
 `POST /hook`
 
@@ -40,8 +52,10 @@
 | `LLM_BASE_URL` | 否 | 默认 `https://api.deepseek.com` |
 | `LLM_TIMEOUT_MS` | 否 | 默认 2000，上限 2400（必须短于客户端 2.5s 预算） |
 | `ALLOWED_ORIGIN` | 否 | CORS 允许源，默认 `*` |
+| `ZHIHU_ACCESS_SECRET` | 邻居接口必填 | 知乎搜索开放接口的 access secret；只存部署平台环境变量 |
+| `ZHIHU_API_BASE` | 否 | 默认 `https://developer.zhihu.com/api/v1/content/zhihu_search` |
 
-日志每行只含 `requestId / action / ms / status / tokens / model / error`，不含任何正文或文案。
+日志每行只含 `requestId / action / ms / status / tokens / model / error`；邻居接口只记 `status / count / ms / error`，不含任何正文、标题或 Query。
 
 ## 部署（需 A2 批准，当前未部署）
 

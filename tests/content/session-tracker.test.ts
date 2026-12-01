@@ -100,6 +100,31 @@ describe('createSessionTracker', () => {
     expect(h.ended[0]?.paragraphsRead).toBe(10);
   });
 
+  it('checkpoint 只报增量，end 只补差额，不重复计时', () => {
+    const h = harness();
+    h.tracker.start(info);
+    h.advance(10_000);
+    h.tracker.checkpoint();
+    h.advance(5_000);
+    h.tracker.end();
+    expect(h.ended).toHaveLength(2);
+    expect(h.ended[0]?.dwellMs).toBe(10_000);
+    expect(h.ended[1]?.dwellMs).toBe(5_000);
+    expect((h.ended[0]?.dwellMs ?? 0) + (h.ended[1]?.dwellMs ?? 0)).toBe(15_000);
+  });
+
+  it('多个 checkpoint 累计与 end 相加等于真实停留', () => {
+    const h = harness();
+    h.tracker.start(info);
+    h.advance(3_000);
+    h.tracker.checkpoint();
+    h.advance(4_000);
+    h.tracker.checkpoint();
+    h.advance(5_000);
+    h.tracker.end();
+    expect(h.ended.map((item) => item.dwellMs)).toEqual([3_000, 4_000, 5_000]);
+  });
+
   it('未 start 时 update/end 都是空操作，重复 start 不重置', () => {
     const h = harness();
     h.tracker.update({ progress: 0.5, paragraphCount: 10 });

@@ -9,6 +9,8 @@ export const MSG_NAVIGATION = 'zhpet:navigation';
 export const MSG_DEBUG_STATE = 'zhpet:debug-state';
 /** content → background：请求代理转发一次引子生成（T3-3）。background 无状态，不缓存 */
 export const MSG_HOOK_REQUEST = 'zhpet:hook-request';
+/** dashboard → background：查询「知识图谱邻居」（T4-6）。background 只转发，不缓存 */
+export const MSG_NEIGHBOR_REQUEST = 'zhpet:neighbor-request';
 
 export interface GetStateRequest {
   type: typeof MSG_GET_STATE;
@@ -50,3 +52,25 @@ export interface HookRequest {
 export type HookRequestResponse =
   | { ok: true; data: unknown }
   | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' };
+
+/** 邻居卡片：只带公开展示字段，不落盘、不进日志 */
+export interface NeighborItem {
+  title: string;
+  url: string;
+  excerpt: string;
+  votes: number;
+  comments: number;
+  author: string;
+}
+
+export interface NeighborRequest {
+  type: typeof MSG_NEIGHBOR_REQUEST;
+  endpoint: string;
+  /** 用当前帖子标题作 Query（plan §2.4） */
+  query: string;
+  count?: number;
+}
+
+export type NeighborResponse =
+  | { ok: true; items: NeighborItem[] }
+  | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' | 'empty' };
