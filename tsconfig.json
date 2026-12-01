@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -17,10 +18,13 @@
   },
   "include": [
     "src/**/*.ts",
+    "src/**/*.tsx",
     "tests/**/*.ts",
     "server/handler.ts",
     "server/llm.ts",
+    "server/neighbors.ts",
     "server/prompts.ts",
+    "server/worker.ts",
     "*.config.ts",
     "vitest.config.ts"
   ]

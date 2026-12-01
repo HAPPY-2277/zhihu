@@ -9,16 +9,26 @@
     "build:content": "vite build --config vite.content.config.ts && vite build --config vite.background.config.ts && node scripts/copy-manifest.mjs && node scripts/copy-assets.mjs",
     "build:dashboard": "vite build --config vite.dashboard.config.ts",
     "build": "npm run build:content && npm run build:dashboard",
+    "seed:footprints": "node scripts/seed-footprints.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.9",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   }
 }

@@ -150,6 +150,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-state]'
   });
 }
 
+// 足迹宇宙是独立扩展页：popup 只负责把入口放到手边（P4）
+document.getElementById('open-dashboard')?.addEventListener('click', () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/index.html') });
+});
+
 let busy = false;
 async function safeTick(): Promise<void> {
   if (busy) return;

@@ -23,6 +23,11 @@ export default defineConfig({
         'src/content/reader.ts',
         'src/content/pet/machine.ts',
         'src/background/proxy.ts',
+        'src/background/neighbors.ts',
+        'src/dashboard/format.ts',
+        'src/dashboard/interpret.ts',
+        'src/dashboard/seed.ts',
+        'src/dashboard/scene/layout.ts',
       ],
       thresholds: {
         lines: 90,
