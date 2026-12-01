@@ -631,5 +631,13 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     else startExtractRetry();
   }
 
-  return { getSnapshot, destroy };
+  /**
+   * 契约 §1.1 修订（2026-12-01）：T3-3 的未读窗口切片需要原文。
+   * 每次返回浅拷贝：调用方可能持有旧数组，若共享同一个可变数组，切片会跟着后续重解析漂移。
+   */
+  function getParagraphs(): Paragraph[] {
+    return paragraphs.slice();
+  }
+
+  return { getSnapshot, getParagraphs, destroy };
 }

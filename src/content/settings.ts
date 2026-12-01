@@ -29,3 +29,22 @@ export async function patchSettings(patch: Partial<Settings>): Promise<Settings>
   }
   return next;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 匿名会话 id（契约 §3.2：首次安装生成一次，MUST NOT 绑定知乎账号）。
+ * 存储不可用时退回内存值：宁可这一次换 id，也不能让出站载荷缺字段。
+ */
+export async function readSessionId(): Promise<string> {
+  try {
+    const stored = await chrome.storage.local.get('sessionId');
+    const existing = stored.sessionId;
+    if (typeof existing === 'string' && UUID_RE.test(existing)) return existing;
+    const created = crypto.randomUUID();
+    await chrome.storage.local.set({ sessionId: created });
+    return created;
+  } catch {
+    return crypto.randomUUID();
+  }
+}

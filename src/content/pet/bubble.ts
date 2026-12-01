@@ -13,7 +13,8 @@ export function truncateBubble(text: string, max = BUBBLE_MAX_CHARS): string {
 
 export interface Bubble {
   element: HTMLElement;
-  show(text: string, tone?: BubbleTone): void;
+  /** maxChars 缺省 18（桌宠短句）；引子文案 42 字上限，调用时要显式传（plan §2.3 persona_voice） */
+  show(text: string, tone?: BubbleTone, maxChars?: number): void;
   hide(): void;
   isVisible(): boolean;
   destroy(): void;
@@ -37,9 +38,9 @@ export function createBubble(doc: Document, autoHideMs = BUBBLE_DEFAULT_MS): Bub
     element.hidden = true;
   }
 
-  function show(text: string, tone: BubbleTone = 'neutral'): void {
+  function show(text: string, tone: BubbleTone = 'neutral', maxChars = BUBBLE_MAX_CHARS): void {
     if (destroyed) return;
-    element.textContent = truncateBubble(text);
+    element.textContent = truncateBubble(text, maxChars);
     element.dataset.tone = tone;
     element.hidden = false;
     if (timer) clearTimeout(timer);

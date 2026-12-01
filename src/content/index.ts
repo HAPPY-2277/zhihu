@@ -5,10 +5,15 @@ import { shouldInject } from './selectors';
 import { createBubble, type Bubble } from './pet/bubble';
 import { applyPosition, attachDrag, clampPosition, DEFAULT_POSITION, type DragHandle } from './pet/drag';
 import { createPetView, type PetView } from './pet/gif';
-import { INITIAL, PET_STATES, tickEvent, transition, type PetEvent, type PetSnapshot, type PetState } from './pet/machine';
+import { INITIAL, MIN_DWELL_MS, PET_STATES, tickEvent, transition, type PetEvent, type PetSnapshot, type PetState } from './pet/machine';
 import { PET_CSS } from './pet/style';
 import { createNotice, type NoticeHandle } from './notice';
-import { patchSettings, readSettings } from './settings';
+import { patchSettings, readSessionId, readSettings } from './settings';
+import { attachIntent } from './intent-dom';
+import { createHookPipeline, createMemoryHookCache, type HookPipeline } from './hook';
+import { createMockProvider, createProxyProvider, type HookProvider } from './hook-provider';
+import { HOOK_MAX_CHARS } from '../shared/deterministic';
+import { contentIdFromUrl } from '../shared/content-id';
 import {
   MSG_DEBUG_STATE,
   MSG_GET_STATE,
@@ -16,7 +21,7 @@ import {
   type DebugStateResponse,
   type GetStateResponse,
 } from '../shared/messages';
-import type { AnomalyKind, PetPosition, ReaderHandle } from '../shared/types';
+import type { AnomalyKind, HookSource, PetPosition, ReaderHandle } from '../shared/types';
 
 declare global {
   interface Window {
@@ -65,6 +70,16 @@ interface PageInstance {
   lastAnomaly: AnomalyKind | null;
   /** 调试面板点按后的静默期：到期前不让 tick 把状态抢回去（2-1 人工逐个观察） */
   debugHoldUntil: number;
+  /** 内容哈希（T3-3 起用于缓存 key 与出站载荷）；异步算，页面实例内只算一次 */
+  contentId: Promise<string>;
+  /** 同页只允许一条流水线在跑：意图可能连续触发，串起来会重复计次 */
+  generating: boolean;
+  /** 最近一次展示的引子，供调试面板与机器取数读取（不含正文段落） */
+  lastHook: { text: string; source: HookSource; cached: boolean } | null;
+  /** 引子挂起后的回落定时器（machine 的 hook 态等 hook-close 才收） */
+  hookTimer: number;
+  /** 等 GIF 最短驻留结束后再切 hook 态的定时器 */
+  hookShowTimer: number;
 }
 
 let current: PageInstance | null = null;
@@ -77,11 +92,20 @@ let savedPosition: PetPosition = DEFAULT_POSITION;
  * 若不拦住，unmount 之后下一轮立刻重新 mount，用户点了停用桌宠又冒出来（2-9）。
  */
 let disabledForPage = false;
+/** 引子流水线：整页一个（缓存跨实例复用），provider 在 bootstrap 时按配置选定 */
+let pipeline: HookPipeline | null = null;
+const hookCache = createMemoryHookCache();
 
 function renderPet(instance: PageInstance): void {
   const { pet, bubble, machine } = instance;
   if (!pet || !bubble) return;
   pet.setState(machine.state);
+  // 有引子就优先上屏（≤42 字）：GIF 还在 working 态（最短驻留 1.5s）时文案就该出现，
+  // 否则会被 working 的占位文本盖掉——实测就是这么发现气泡里一直是「让我琢磨琢磨」的
+  if (instance.lastHook && (machine.state === 'hook' || machine.state === 'working')) {
+    bubble.show(instance.lastHook.text, 'warm', HOOK_MAX_CHARS);
+    return;
+  }
   const text = PLACEHOLDER[machine.state];
   if (text) bubble.show(text, TONE[machine.state]);
   else bubble.hide();
@@ -92,6 +116,62 @@ function applyEvent(instance: PageInstance, event: PetEvent): void {
   if (next === instance.machine) return;
   instance.machine = next;
   renderPet(instance);
+}
+
+/**
+ * 一次引子生成（T3-3）。由离开意图触发，跑七步流水线，把结果挂到气泡上。
+ * 失败与降级都不在这里判：流水线保证「要么有文案，要么明确没有」，这里只负责展示。
+ */
+async function fireHook(instance: PageInstance): Promise<void> {
+  if (!pipeline || instance.generating) return;
+  const snapshot = instance.reader?.getSnapshot();
+  if (!snapshot?.eligible) return;
+
+  const paragraphs = instance.reader?.getParagraphs?.() ?? [];
+  if (paragraphs.length === 0) return;
+
+  instance.generating = true;
+  const hookStartedAt = Date.now();
+  applyEvent(instance, { type: 'hook-start', now: hookStartedAt });
+  try {
+    const contentId = await instance.contentId;
+    const result = await pipeline.run({
+      contentId,
+      title: snapshot.title,
+      progress: snapshot.progress,
+      paragraphs,
+    });
+    const hook = result.hooks[0];
+    if (!hook || !instance.bubble) return;
+
+    instance.lastHook = { text: hook.text, source: result.source, cached: result.cached };
+    // 机器取数用：data 属性暴露来源与降级原因，主世界可读，不进正文
+    if (instance.host) {
+      instance.host.element.dataset.hookSource = result.source;
+      instance.host.element.dataset.hookDegrade = result.degrade ?? '';
+      instance.host.element.dataset.hookCached = String(result.cached);
+      instance.host.element.dataset.hookWindowTo = String(result.window.to);
+      // 每步耗时（只含步骤名与毫秒数），机器取数时直接读，不用翻控制台
+      instance.host.element.dataset.hookSteps = result.steps.map((step) => `${step.step}${step.ok ? '' : '!'}:${step.ms}`).join(',');
+    }
+    // 先上屏：GIF 有 1.5s 最短驻留（E06），等状态机切到 hook 再显示会白白晚 1.5s
+    renderPet(instance);
+
+    const wait = Math.max(0, MIN_DWELL_MS + 30 - (Date.now() - hookStartedAt));
+    instance.hookShowTimer = window.setTimeout(() => {
+      instance.hookShowTimer = 0;
+      applyEvent(instance, { type: 'hook-shown', now: Date.now() });
+    }, wait);
+
+    // 气泡 3.5s 收起，桌宠多留一会儿再回 idle：状态机里 hook 态不会自己退出
+    instance.hookTimer = window.setTimeout(() => {
+      instance.hookTimer = 0;
+      instance.lastHook = null;
+      applyEvent(instance, { type: 'hook-close', now: Date.now() });
+    }, 6000);
+  } finally {
+    instance.generating = false;
+  }
 }
 
 /** 把桌宠与气泡挂进宿主，并起一个 tick 定时器驱动状态机 */
@@ -138,7 +218,7 @@ function attachPet(instance: PageInstance, host: HostHandle): void {
     const now = Date.now();
     // 调试静默期内冻结迁移，否则刚点出来的态 0.5s 就被 tick 抢走，人工没法逐个看
     if (now < instance.debugHoldUntil) return;
-    applyEvent(instance, tickEvent(now, { anomaly: instance.lastAnomaly }, now - instance.lastChangeAt));
+    applyEvent(instance, tickEvent(now, { anomaly: instance.lastAnomaly }, now - instance.lastChangeAt, instance.generating));
   }, PET_TICK_MS);
 
   if (!noticeAcked) {
@@ -181,6 +261,11 @@ function mount(url: string): void {
     lastChangeAt: 0,
     lastAnomaly: null,
     debugHoldUntil: 0,
+    contentId: contentIdFromUrl(url),
+    generating: false,
+    lastHook: null,
+    hookTimer: 0,
+    hookShowTimer: 0,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -202,6 +287,16 @@ function mount(url: string): void {
     attachPet(instance, instance.host);
   }
 
+  // 意图检测一创建就挂上：即使正文还在异步渲染（不合格），等 reader 转合格后 fireHook 自会返回
+  attachIntent({
+    win: window,
+    doc: document,
+    signal: controller.signal,
+    onTrigger: () => {
+      void fireHook(instance);
+    },
+  });
+
   current = instance;
 }
 
@@ -210,6 +305,8 @@ function unmount(): void {
   if (!instance) return;
   current = null;
   if (instance.tickTimer) window.clearInterval(instance.tickTimer);
+  if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
+  if (instance.hookShowTimer) window.clearTimeout(instance.hookShowTimer);
   instance.controller.abort();
   instance.drag?.destroy();
   instance.notice?.destroy();
@@ -243,7 +340,8 @@ function getState(): GetStateResponse {
   const snapshot = current.reader.getSnapshot();
   if (!snapshot.eligible) return { ok: false, reason: snapshot.reason ?? 'short' };
   const pet = current.pet?.currentState() ?? undefined;
-  return pet ? { ok: true, snapshot, pet } : { ok: true, snapshot };
+  const hook = current.lastHook ?? undefined;
+  return { ok: true, snapshot, ...(pet ? { pet } : {}), ...(hook ? { hook } : {}) };
 }
 
 /** 六态点按（2-1）：直接落到目标态并冻结 tick 一段时间，人工逐个看 GIF 与气泡 */
@@ -289,6 +387,23 @@ async function bootstrap(): Promise<void> {
   if (!settings.petEnabled) return;
   noticeAcked = settings.noticeAcked;
   savedPosition = settings.petPosition ?? DEFAULT_POSITION;
+
+  // 未配置代理（或演示模式）走本地 mock：不联网、不花额度，产物标记为 template（R06）
+  let provider: HookProvider;
+  if (settings.demoMode || !settings.proxyEndpoint) {
+    provider = createMockProvider();
+    console.info('[zhpet] 未配置代理或处于演示模式，引子由本地模板产出（source=template）');
+  } else {
+    provider = createProxyProvider({ endpoint: settings.proxyEndpoint, sessionId: await readSessionId() });
+  }
+  pipeline = createHookPipeline({
+    provider,
+    cache: hookCache,
+    log: (entry) => {
+      // 只记步骤、耗时与计数；正文与文案不进日志（§0.7）
+      if (!entry.ok || entry.step === 'cache') console.debug('[zhpet-hook]', entry.step, `${entry.ms}ms`, entry.note ?? '');
+    },
+  });
 
   chrome.runtime.onMessage.addListener(onMessage);
   // E04：webNavigation 为主信号（background 转发），200ms 轮询兜底；不覆写 history.pushState。

@@ -46,6 +46,12 @@ export interface ReaderSnapshot {
 /** reader 句柄。destroy 幂等，调用后不得再触发 onUpdate */
 export interface ReaderHandle {
   getSnapshot(): ReaderSnapshot;
+  /**
+   * 返回当前正文段落（只读，调用方 MUST NOT 修改）。
+   * 契约 §1.1 修订：2026-12-01 新增可选成员，T3-3 的未读窗口切片需要原文；
+   * 放在句柄上而不是快照里，因为段落数组不该出现在每 200ms 轮询的消息里。
+   */
+  getParagraphs?(): Paragraph[];
   destroy(): void;
 }
 
@@ -157,6 +163,12 @@ export interface Settings {
   noticeAcked: boolean;
   /** 拖拽后的位置；未拖动过则不写该字段（2-4） */
   petPosition?: PetPosition;
+  /**
+   * 自建代理地址（契约 §3.2 修订：2026-12-01 新增可选字段）。
+   * 缺省表示未部署/未配置 → content 侧走本地 mock provider，不发起任何网络请求。
+   * 密钥 MUST NOT 出现在扩展侧任何文件（§9）。
+   */
+  proxyEndpoint?: string;
   /** 契约版本，用于迁移判定 */
   schemaVersion: '0.1';
 }
