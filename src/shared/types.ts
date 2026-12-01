@@ -101,6 +101,20 @@ export interface HookCacheEntry {
   createdAt: number;
 }
 
+/**
+ * 出站请求体（§0.7 允许的四个字段，唯一构造出口是 shared/outbound.ts）。
+ * 顺序与 outbound.ts 的 OUTBOUND_KEYS 一致，便于对照。
+ */
+export interface OutboundPayload {
+  /** SHA-256(URL 去掉 query) 前 16 位小写 hex */
+  contentId: string;
+  title: string;
+  /** 匿名会话 id（UUID v4），MUST NOT 绑定知乎账号 */
+  sessionId: string;
+  /** 未读窗口 [p, p+0.35] 的纯文本段落 */
+  paragraphs: string[];
+}
+
 /** 足迹会话，字段沿用 plan §2.4；正文片段不得落盘（X14） */
 export interface FootprintSession {
   contentId: string;
