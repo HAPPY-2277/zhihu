@@ -11,6 +11,7 @@ export default defineConfig({
       include: [
         'src/shared/**/*.ts',
         'src/content/selectors.ts',
+        'src/content/intent.ts',
         'src/content/pet/bubble.ts',
         'src/content/reader.ts',
         'src/content/pet/machine.ts',
