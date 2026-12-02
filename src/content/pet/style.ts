@@ -30,7 +30,11 @@ export const PET_CSS = `
     position: absolute;
     right: 0;
     bottom: calc(100% + 6px);
-    max-width: 220px;
+    /* 窄屏与 125% 缩放时不能顶出视口：min() 让气泡跟着可用宽度收，而不是溢出（5-4）。
+       width:max-content 是必须的：绝对定位元素默认按包含块（桌宠舞台 104/128px）收缩，
+       不加就会被挤成一条竖着的窄条（125% 缩放下实测 104px 宽、88px 高）。 */
+    width: max-content;
+    max-width: min(220px, calc(100vw - 64px));
     padding: 8px 10px;
     border-radius: 12px;
     background: #ffffff;
@@ -48,7 +52,8 @@ export const PET_CSS = `
   .zhpet-notice {
     position: fixed;
     right: 24px;
-    bottom: 240px;
+    /* 与提示卡同一水平线：都落在气泡之上，避免压住桌宠 */
+    bottom: 300px;
     width: 300px;
     padding: 14px 16px;
     border-radius: 14px;
@@ -85,5 +90,25 @@ export const PET_CSS = `
     border-color: #1f6feb;
     background: #1f6feb;
     color: #ffffff;
+  }
+  /* 窄屏（1366×768 / 125% 缩放）：桌宠缩一档，给右侧正文与「回到顶部」留出空隙 */
+  @media (max-width: 1440px) {
+    .zhpet-stage {
+      width: 104px;
+    }
+    .zhpet-pet,
+    .zhpet-pet-frame {
+      width: 104px;
+      height: 104px;
+    }
+    .zhpet-bubble {
+      max-width: min(200px, calc(100vw - 56px));
+      font-size: 12px;
+    }
+    .zhpet-notice {
+      right: 16px;
+      bottom: 272px;
+      width: min(300px, calc(100vw - 32px));
+    }
   }
 `;

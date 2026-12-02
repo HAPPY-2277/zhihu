@@ -54,6 +54,24 @@
         </div>
       </section>
 
+      <section class="demo" id="demo-panel">
+        <h2>
+          演示模式
+          <span id="demo-badge" class="demo-badge" hidden>演示中 · 非真实行为</span>
+        </h2>
+        <label class="demo-toggle">
+          <input type="checkbox" id="demo-toggle" />
+          <span>开启演示模式（解锁下面四个开关；引子仍按当前配置产出，模板产出会标［演示］）</span>
+        </label>
+        <div class="demo-actions">
+          <button type="button" id="demo-trigger" disabled>强制触发离开意图</button>
+          <button type="button" id="demo-seed" disabled>重置并灌入种子数据</button>
+          <button type="button" id="demo-replay" disabled>一键回放</button>
+          <button type="button" id="demo-degrade" disabled>强制降级</button>
+        </div>
+        <p class="demo-note" id="demo-note">关闭演示模式后，上述开关立即失效并清掉页面里的演示状态。</p>
+      </section>
+
       <footer>
         <span id="url" class="url">—</span>
         <span id="updated" class="updated"></span>

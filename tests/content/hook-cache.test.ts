@@ -117,3 +117,39 @@ describe('createPersistentHookCache', () => {
     expect(HOOK_CACHE_MAX_ENTRIES).toBeGreaterThanOrEqual(11);
   });
 });
+
+describe('clear（演示「重置」用）', () => {
+  it('内存与盘上的缓存一起清掉，真实足迹 key 不动', async () => {
+    const area = memoryArea({
+      [persistentCacheKey(INNER_KEY)]: makeEntry(NOW),
+      'footprints:2026-12-02': { date: '2026-12-02', sessions: [] },
+    });
+    const cache = createPersistentHookCache({ area, now: () => NOW });
+    await cache.hydrate();
+    expect(cache.get(INNER_KEY)).not.toBeNull();
+
+    const cleared = await cache.clear();
+    expect(cleared).toBeGreaterThan(0);
+    expect(cache.get(INNER_KEY)).toBeNull();
+    expect(Object.keys(area.snapshot()).filter((key) => key.startsWith(HOOK_CACHE_PREFIX))).toEqual([]);
+    expect(area.snapshot()['footprints:2026-12-02']).toBeDefined();
+  });
+});
+
+describe('clear（演示「重置」用）', () => {
+  it('内存与盘上的缓存一起清掉，真实足迹 key 不动', async () => {
+    const area = memoryArea({
+      [persistentCacheKey(INNER_KEY)]: makeEntry(NOW),
+      'footprints:2026-12-02': { date: '2026-12-02', sessions: [] },
+    });
+    const cache = createPersistentHookCache({ area, now: () => NOW });
+    await cache.hydrate();
+    expect(cache.get(INNER_KEY)).not.toBeNull();
+
+    const cleared = await cache.clear();
+    expect(cleared).toBeGreaterThan(0);
+    expect(cache.get(INNER_KEY)).toBeNull();
+    expect(Object.keys(area.snapshot()).filter((key) => key.startsWith(HOOK_CACHE_PREFIX))).toEqual([]);
+    expect(area.snapshot()['footprints:2026-12-02']).toBeDefined();
+  });
+});

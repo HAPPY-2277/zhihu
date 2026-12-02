@@ -27,7 +27,7 @@ import {
   leaksRevealToken,
 } from '../shared/deterministic';
 import { HOOK_SCHEMA_VERSION, validateHook } from '../shared/schema';
-import { restInTenths, type HookProvider, type HookProviderInput, type HookRewrite, type TensionPoints } from './hook-provider';
+import { restInTenths, isProviderError, type HookProvider, type HookProviderInput, type HookRewrite, type TensionPoints } from './hook-provider';
 
 /** 未读窗口跨度：只看后文 35%，不喂全文（既省 token，也缩小剧透面与出站面） */
 export const WINDOW_SPAN = 0.35;
@@ -55,7 +55,11 @@ const EMPTY_TENSION: TensionPoints = {
 };
 
 export type StepName = 'slice' | 'cache' | 'tension' | 'generate' | 'schema' | 'gate' | 'rewrite';
-export type DegradeReason = 'no-window' | 'timeout' | 'provider-error' | 'schema' | 'gate';
+/**
+ * 降级理由。T5-1 起把 quota（额度耗尽）从 provider-error 里拆出来：
+ * 两者的提示语不同——额度问题要用户去换配置，普通失败只需要重试。
+ */
+export type DegradeReason = 'no-window' | 'timeout' | 'quota' | 'provider-error' | 'schema' | 'gate';
 
 export interface StepLog {
   step: StepName;
@@ -110,6 +114,16 @@ class TimeoutError extends Error {
 
 function isTimeout(error: unknown): boolean {
   return error instanceof TimeoutError;
+}
+
+/** 把一步的异常收成降级理由：超时 / 额度 / 其余都算提供方失败（3-8 的三场景口径不变） */
+function degradeOf(error: unknown): DegradeReason {
+  if (isTimeout(error)) return 'timeout';
+  if (isProviderError(error)) {
+    if (error.failure === 'quota') return 'quota';
+    if (error.failure === 'timeout') return 'timeout';
+  }
+  return 'provider-error';
 }
 
 function clamp01(value: number): number {
@@ -239,8 +253,7 @@ export function buildFallbackHook(args: {
 }
 
 /** 超时包装。不取消底层任务（Web Crypto / fetch 都有各自的 abort），只保证流水线不被拖死 */
-async function within<T>(ms: number, task: () => Promise<T>): Promise<T> {
-  if (ms <= 0) throw new TimeoutError();
+async function within<T>(ms: number, task: () => Promise<T>): Promise<T> {  if (ms <= 0) throw new TimeoutError();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -398,7 +411,7 @@ export function createHookPipeline(deps: HookPipelineDeps): HookPipeline {
         }
       }
     } catch (error) {
-      degrade = isTimeout(error) ? 'timeout' : 'provider-error';
+      degrade = degradeOf(error);
     }
 
     if (hooks.length === 0) {

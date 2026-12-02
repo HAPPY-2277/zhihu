@@ -800,3 +800,20 @@ select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* T5-6：清空全部数据的两步确认；上膛后按钮换成警示色，避免误触 */
+.btn-danger {
+  border-color: rgba(255, 143, 122, 0.7);
+  background: rgba(255, 143, 122, 0.16);
+  color: #ffd5cc;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(255, 143, 122, 0.26);
+  border-color: rgba(255, 143, 122, 0.9);
+}
+
+.degrade .mini-btn {
+  float: none;
+  margin-top: 8px;
+}

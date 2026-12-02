@@ -26,6 +26,8 @@ export interface HookCacheHydration {
 export interface PersistentHookCache extends HookCache {
   /** bootstrap 时调用一次：把盘上条目读进内存，顺手删过期与损坏项 */
   hydrate(): Promise<HookCacheHydration>;
+  /** 清空内存与盘上缓存（演示「重置」用）：返回删掉的条目数 */
+  clear(): Promise<number>;
 }
 
 export interface PersistentHookCacheOptions {
@@ -123,6 +125,15 @@ export function createPersistentHookCache(options: PersistentHookCacheOptions): 
       const dropped = trim();
       await removeKeys(options.area, [...staleKeys, ...dropped]);
       return { loaded, pruned: staleKeys.length + dropped.length };
+    },
+
+    async clear() {
+      const count = memory.size;
+      memory.clear();
+      const all = await readAll(options.area);
+      const keys = Object.keys(all).filter((key) => key.startsWith(HOOK_CACHE_PREFIX));
+      await removeKeys(options.area, keys);
+      return count + keys.length;
     },
   };
 }

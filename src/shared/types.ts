@@ -54,6 +54,8 @@ export interface ReaderHandle {
   getParagraphs?(): Paragraph[];
   /** 当前文章的分区名（T4-1）；取不到时返回「未分区」，不编造 */
   getSection?(): string;
+  /** 手动重新解析（T5-1 异常态的重试入口）；实现可选，调用方需判空 */
+  reparse?(): ReaderSnapshot;
   destroy(): void;
 }
 

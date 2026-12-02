@@ -175,3 +175,86 @@ footer {
 .dashboard-link:hover {
   background: #1858c4;
 }
+
+/* 演示模式（T5-4）：开启后整块变暖色，避免误以为是正常行为 */
+.demo {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f1f3;
+}
+
+.demo h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #646a73;
+}
+
+.demo-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff1e0;
+  color: #9a5b00;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.demo-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f7f8fa;
+  color: #4b5563;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.demo-toggle input {
+  margin: 2px 0 0;
+  accent-color: #1f6feb;
+}
+
+body[data-demo="on"] .demo-toggle {
+  background: #fff7e8;
+  color: #7a4d00;
+}
+
+.demo-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.demo-actions button {
+  padding: 6px 0;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2329;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.demo-actions button:disabled {
+  border-color: #eceef1;
+  color: #b7bcc4;
+  cursor: not-allowed;
+}
+
+.demo-actions button:not(:disabled):hover {
+  border-color: #1f6feb;
+  color: #1f6feb;
+}
+
+.demo-note {
+  margin: 8px 0 0;
+  color: #8f959e;
+  font-size: 11px;
+  line-height: 1.5;
+}

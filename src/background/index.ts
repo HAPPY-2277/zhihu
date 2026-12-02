@@ -1,8 +1,11 @@
 // 无状态转发：知乎站内 SPA 跳转通知 + 引子代理请求（E11：不存任何状态）。
 import {
+  MSG_DEMO_RELAY,
   MSG_HOOK_REQUEST,
   MSG_NAVIGATION,
   MSG_NEIGHBOR_REQUEST,
+  type DemoCommandResponse,
+  type DemoRelayRequest,
   type HookRequest,
   type HookRequestResponse,
   type NavigationNotice,
@@ -37,8 +40,34 @@ function logProxy(line: ProxyLogLine): void {
   console.info('[zhpet-proxy]', line);
 }
 
+const ZHIHU_TAB_PATTERNS = ['https://www.zhihu.com/*', 'https://zhuanlan.zhihu.com/*'];
+
+/** 演示命令中转（T5-4）：优先用给定 tabId，否则找最近一个知乎长文页 */
+async function relayDemoCommand(request: DemoRelayRequest): Promise<DemoCommandResponse> {
+  let tabId = typeof request.tabId === 'number' ? request.tabId : undefined;
+  if (tabId === undefined) {
+    const tabs = await chrome.tabs.query({ url: ZHIHU_TAB_PATTERNS });
+    // 多个知乎页同时开着时取最后激活的那个，行为与「我正在读的那篇」一致
+    const sorted = tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+    tabId = sorted[0]?.id;
+  }
+  if (tabId === undefined) return { ok: false, reason: 'not-ready' };
+  try {
+    const response = (await chrome.tabs.sendMessage(tabId, { type: request.command })) as
+      | DemoCommandResponse
+      | undefined;
+    return response ?? { ok: false, reason: 'no-pet' };
+  } catch {
+    return { ok: false, reason: 'no-pet' };
+  }
+}
+
 chrome.runtime.onMessage.addListener(
-  (message: unknown, _sender, sendResponse: (response?: HookRequestResponse | NeighborResponse) => void) => {
+  (
+    message: unknown,
+    _sender,
+    sendResponse: (response?: HookRequestResponse | NeighborResponse | DemoCommandResponse) => void,
+  ) => {
     // 消息来自页面侧，按「不可信输入」处理：只声明用到的字段，逐个校验后再收窄。
     // 不用 HookRequest & NeighborRequest 交叉类型——两者的 type 是不同字面量，交叉后是 never。
     const request = message as
@@ -49,8 +78,23 @@ chrome.runtime.onMessage.addListener(
           payload?: unknown;
           query?: unknown;
           count?: unknown;
+          command?: unknown;
+          tabId?: unknown;
         }
       | null;
+
+    if (request?.type === MSG_DEMO_RELAY) {
+      if (typeof request.command !== 'string') {
+        sendResponse({ ok: false, reason: 'no-pet' });
+        return false;
+      }
+      void relayDemoCommand({
+        type: MSG_DEMO_RELAY,
+        command: request.command as DemoRelayRequest['command'],
+        ...(typeof request.tabId === 'number' ? { tabId: request.tabId } : {}),
+      }).then(sendResponse);
+      return true;
+    }
 
     if (request?.type === MSG_NEIGHBOR_REQUEST) {
       if (typeof request.endpoint !== 'string' || typeof request.query !== 'string' || !request.endpoint || !request.query) {

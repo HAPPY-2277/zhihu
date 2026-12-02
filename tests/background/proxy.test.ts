@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OUTBOUND_KEYS } from '../../src/shared/outbound';
-import { forwardHook, hookEndpointOf, isAllowedEndpoint, PROXY_TIMEOUT_MS, type ProxyLogLine } from '../../src/background/proxy';
+import { forwardHook, hookEndpointOf, isAllowedEndpoint, PROXY_TIMEOUT_MS, reasonOfStatus, type ProxyLogLine } from '../../src/background/proxy';
 
 const payload = {
   contentId: '0123456789abcdef',
@@ -114,5 +114,14 @@ describe('forwardHook', () => {
 
   it('默认超时与整条链预算同量级', () => {
     expect(PROXY_TIMEOUT_MS).toBe(2500);
+  });
+});
+
+describe('reasonOfStatus（T5-1 额度与普通失败要分开）', () => {
+  it('429 / 403 记额度，其余 4xx/5xx 记 http', () => {
+    expect(reasonOfStatus(429)).toBe('quota');
+    expect(reasonOfStatus(403)).toBe('quota');
+    expect(reasonOfStatus(500)).toBe('http');
+    expect(reasonOfStatus(401)).toBe('http');
   });
 });

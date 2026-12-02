@@ -1,5 +1,16 @@
 // popup 调试面板：只读 content 快照，250ms 轮询，关闭即停（页面卸载自然停止）。
-import { MSG_DEBUG_STATE, MSG_GET_STATE, type GetStateResponse } from '../shared/messages';
+import {
+  MSG_DEBUG_STATE,
+  MSG_DEMO_DEGRADE,
+  MSG_DEMO_RELAY,
+  MSG_DEMO_REPLAY,
+  MSG_DEMO_RESET,
+  MSG_DEMO_TRIGGER,
+  MSG_GET_STATE,
+  type DemoCommandResponse,
+  type GetStateResponse,
+} from '../shared/messages';
+import { buildDemoPayload, DEMO_KEY } from '../dashboard/seed';
 import type { PetState } from '../shared/types';
 
 const POLL_INTERVAL_MS = 250;
@@ -154,6 +165,113 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-state]'
 document.getElementById('open-dashboard')?.addEventListener('click', () => {
   void chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/index.html') });
 });
+
+// ---------------------------------------------------------------------------
+// 演示模式（T5-4）：一个总开关 + 四个动作。总开关写 settings.demoMode，
+// 关掉即让四个按钮失效；content 侧收到 storage 变化会重建 provider 并收回演示态。
+// ---------------------------------------------------------------------------
+
+const demoBadge = document.getElementById('demo-badge');
+const demoToggle = document.getElementById('demo-toggle') as HTMLInputElement | null;
+const demoNote = document.getElementById('demo-note');
+const demoButtons: ReadonlyArray<[string, string]> = [
+  ['demo-trigger', MSG_DEMO_TRIGGER],
+  ['demo-replay', MSG_DEMO_REPLAY],
+  ['demo-degrade', MSG_DEMO_DEGRADE],
+];
+
+const DEMO_FAIL_TEXT: Record<string, string> = {
+  'demo-off': '演示模式没开，先在下面打开总开关。',
+  'no-pet': '这一页还没挂上桌宠，等正文解析完再试。',
+  'not-ready': '正文还没就绪，稍等一下。',
+  blocked: '被限流拦下了（单篇 ≤2 次 / 30 分钟冷却）。',
+  'no-hook': '还没有可回放的引子。',
+};
+
+function setDemoNote(text: string): void {
+  if (demoNote) demoNote.textContent = text;
+}
+
+function renderDemo(enabled: boolean): void {
+  if (demoToggle) demoToggle.checked = enabled;
+  if (demoBadge) demoBadge.hidden = !enabled;
+  for (const [id] of demoButtons) {
+    const button = document.getElementById(id) as HTMLButtonElement | null;
+    if (button) button.disabled = !enabled;
+  }
+  const seedButton = document.getElementById('demo-seed') as HTMLButtonElement | null;
+  if (seedButton) seedButton.disabled = !enabled;
+  document.body.dataset.demo = enabled ? 'on' : 'off';
+}
+
+async function readDemoMode(): Promise<boolean> {
+  try {
+    const stored = await chrome.storage.local.get('settings');
+    const settings = stored.settings as { demoMode?: unknown } | undefined;
+    return settings?.demoMode === true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeDemoMode(enabled: boolean): Promise<void> {
+  try {
+    const stored = await chrome.storage.local.get('settings');
+    const settings = (stored.settings as Record<string, unknown> | undefined) ?? {};
+    await chrome.storage.local.set({ settings: { ...settings, demoMode: enabled } });
+  } catch {
+    setDemoNote('写入设置失败：存储可能已满。');
+  }
+  renderDemo(enabled);
+}
+
+async function sendDemo(type: string): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  // popup 以独立标签页打开时，活动标签就是它自己；此时交给 background 按 URL 找目标页
+  const looksLikeZhihu = typeof tab?.url === 'string' && /^https:\/\/(www|zhuanlan)\.zhihu\.com\//.test(tab.url);
+  try {
+    const response = (await chrome.runtime.sendMessage({
+      type: MSG_DEMO_RELAY,
+      command: type,
+      ...(looksLikeZhihu && tab?.id ? { tabId: tab.id } : {}),
+    })) as DemoCommandResponse | undefined;
+    if (!response) {
+      setDemoNote('后台没有响应。');
+      return;
+    }
+    setDemoNote(response.ok ? response.detail : (DEMO_FAIL_TEXT[response.reason] ?? `失败：${response.reason}`));
+  } catch {
+    setDemoNote('发不出去：请确认当前页是知乎长文页。');
+  }
+}
+
+/** 灌种子：先重置本页内存态，再写 demo:footprints（真实足迹一个字节不动） */
+async function seedAndReset(): Promise<void> {
+  try {
+    await chrome.storage.local.set({ [DEMO_KEY]: buildDemoPayload(Date.now()) });
+  } catch {
+    setDemoNote('灌入种子数据失败：存储可能已满。');
+    return;
+  }
+  await sendDemo(MSG_DEMO_RESET);
+  setDemoNote('已灌入 7 天演示足迹，并重置本页限流计数；真实足迹未改动。');
+}
+
+demoToggle?.addEventListener('change', () => {
+  void writeDemoMode(demoToggle.checked);
+});
+
+for (const [id, type] of demoButtons) {
+  document.getElementById(id)?.addEventListener('click', () => {
+    void sendDemo(type);
+  });
+}
+
+document.getElementById('demo-seed')?.addEventListener('click', () => {
+  void seedAndReset();
+});
+
+void readDemoMode().then(renderDemo);
 
 let busy = false;
 async function safeTick(): Promise<void> {

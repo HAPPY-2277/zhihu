@@ -14,7 +14,8 @@ export type NeighborFailReason =
   | 'timeout'
   | 'http'
   | 'network'
-  | 'empty';
+  | 'empty'
+  | 'quota';
 
 export const NEIGHBOR_FAIL_TEXT: Record<NeighborFailReason, string> = {
   unconfigured: '还没配置代理地址，邻居区先空着。这不是没有相关内容，是通道没开。',
@@ -23,6 +24,7 @@ export const NEIGHBOR_FAIL_TEXT: Record<NeighborFailReason, string> = {
   http: '搜索接口返回异常，稍后再试。',
   network: '网络不通，邻居区暂时连不上。',
   empty: '这篇标题没搜到相关的知乎内容。',
+  quota: '知乎搜索的额度用完了（今天先到这儿），明天恢复；这一块不影响上面已经画出来的足迹。',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,7 +50,7 @@ export function parseNeighborResponse(value: unknown): NeighborResult {
     return items.length > 0 ? { ok: true, items } : { ok: false, reason: 'empty' };
   }
   const reason = typeof value.reason === 'string' ? value.reason : '';
-  const known: NeighborFailReason[] = ['bad-endpoint', 'timeout', 'http', 'network', 'empty'];
+  const known: NeighborFailReason[] = ['bad-endpoint', 'timeout', 'http', 'network', 'empty', 'quota'];
   return { ok: false, reason: known.includes(reason as NeighborFailReason) ? (reason as NeighborFailReason) : 'network' };
 }
 

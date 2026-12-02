@@ -39,6 +39,15 @@ export interface ProxyLogLine {
   tokens?: number;
 }
 
+/**
+ * 把 HTTP 状态收窄成失败类型（T5-1）。
+ * 429 是标准的限流码；知乎开放平台的额度不足实测走 403，两者都按「额度」报，
+ * 这样 UI 能说清楚「不是网断了」；其余 4xx/5xx 仍归 http。
+ */
+export function reasonOfStatus(status: number): 'quota' | 'http' {
+  return status === 429 || status === 403 ? 'quota' : 'http';
+}
+
 export interface ForwardHookOptions {
   endpoint: string;
   action: HookRequestAction;
@@ -93,7 +102,7 @@ export async function forwardHook(options: ForwardHookOptions): Promise<HookRequ
 
     if (!response.ok) {
       report(response.status);
-      return { ok: false, reason: 'http' };
+      return { ok: false, reason: reasonOfStatus(response.status) };
     }
 
     const data: unknown = await response.json();

@@ -395,6 +395,8 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   let docHeight = 0;
   let viewportHeight = 0;
   let pendingFrame = 0;
+  /** 绑定只做一次：reparse 失败后重复调用不能把 observer 与滚动监听叠加成一堆 */
+  let bound = false;
   let retryTimer = 0;
   let ticking = false;
 
@@ -543,6 +545,8 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
   }
 
   function bind(): void {
+    if (bound || destroyed) return;
+    bound = true;
     measure();
 
     if (typeof IntersectionObserver === 'function' && elements.length > 0) {
@@ -668,5 +672,27 @@ export function createReader(options: CreateReaderOptions): ReaderHandle {
     return section;
   }
 
-  return { getSnapshot, getParagraphs, getSection, destroy };
+  /**
+   * 手动重新解析（T5-1 的重试入口）。解析失败后用户点「重新解析」走这条：
+   * 与启动时的重试窗口同一套抽取逻辑，合格就绑定，不合格原样返回，由调用方决定还提不提示。
+   */
+  function reparse(): ReaderSnapshot {
+    if (!destroyed) {
+      const next = extractContent(doc, { silent: true });
+      extraction = next;
+      section = next.section;
+      paragraphs = next.paragraphs;
+      elements = next.elements;
+      totalChars = sumChars(paragraphs);
+      verdict = judgeEligibility(paragraphs);
+      if (verdict.eligible) {
+        settling = false;
+        bind();
+      }
+      emit();
+    }
+    return getSnapshot();
+  }
+
+  return { getSnapshot, getParagraphs, getSection, reparse, destroy };
 }

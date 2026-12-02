@@ -4,7 +4,7 @@ import { isAnchored } from '../../src/shared/deterministic';
 import { validateHook } from '../../src/shared/schema';
 import { OUTBOUND_KEYS, outboundKeysOf } from '../../src/shared/outbound';
 import { MSG_HOOK_REQUEST } from '../../src/shared/messages';
-import { createMockProvider, createProxyProvider, restInTenths } from '../../src/content/hook-provider';
+import { createMockProvider, createProxyProvider, HookProviderError, restInTenths } from '../../src/content/hook-provider';
 
 const CONTENT_ID = '0123456789abcdef';
 const SESSION_ID = '11111111-2222-4333-8444-555555555555';
@@ -78,6 +78,96 @@ describe('mock provider', () => {
 describe('proxy provider', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('额度失败抛 quota，普通失败抛 http：UI 要能区分「换条路」和「重试」（T5-1）', async () => {
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'quota' })) },
+    });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const error = await provider.extractTension(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HookProviderError);
+    expect((error as HookProviderError).failure).toBe('quota');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'timeout' })) },
+    });
+    const second = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((second as HookProviderError).failure).toBe('timeout');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'network' })) },
+    });
+    const third = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((third as HookProviderError).failure).toBe('network');
+  });
+
+  it('服务端信封 ok:false 时把 reason 透传成 failure；信封不是对象记 unknown', async () => {
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: true, data: { ok: false, reason: 'quota' } })) },
+    });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const quota = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((quota as HookProviderError).failure).toBe('quota');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: true, data: 'not-an-object' })) },
+    });
+    const unknown = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((unknown as HookProviderError).failure).toBe('unknown');
+  });
+
+  it('background 完全无响应时也给出可判定的失败类型，而不是 TypeError', async () => {
+    vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(async () => undefined) } });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const error = await provider.extractTension(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HookProviderError);
+    expect((error as HookProviderError).failure).toBe('unknown');
+  });
+
+  it('额度失败抛 quota，普通失败抛 http：UI 要能区分「换条路」和「重试」（T5-1）', async () => {
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'quota' })) },
+    });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const error = await provider.extractTension(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HookProviderError);
+    expect((error as HookProviderError).failure).toBe('quota');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'timeout' })) },
+    });
+    const second = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((second as HookProviderError).failure).toBe('timeout');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: false, reason: 'network' })) },
+    });
+    const third = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((third as HookProviderError).failure).toBe('network');
+  });
+
+  it('服务端信封 ok:false 时把 reason 透传成 failure；信封不是对象记 unknown', async () => {
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: true, data: { ok: false, reason: 'quota' } })) },
+    });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const quota = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((quota as HookProviderError).failure).toBe('quota');
+
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage: vi.fn(async () => ({ ok: true, data: 'not-an-object' })) },
+    });
+    const unknown = await provider.extractTension(input).catch((e: unknown) => e);
+    expect((unknown as HookProviderError).failure).toBe('unknown');
+  });
+
+  it('background 完全无响应时也给出可判定的失败类型，而不是 TypeError', async () => {
+    vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(async () => undefined) } });
+    const provider = createProxyProvider({ endpoint: 'https://proxy.example.com', sessionId: SESSION_ID });
+    const error = await provider.extractTension(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HookProviderError);
+    expect((error as HookProviderError).failure).toBe('unknown');
   });
 
   it('只把 §0.7 的四字段载荷发给 background，张力点与进度不上送', async () => {

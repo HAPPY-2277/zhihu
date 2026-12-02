@@ -183,6 +183,23 @@ interface ProxyEnvelope {
 const PROXY_MODEL_FALLBACK = 'proxy-pending';
 const PROXY_PROMPT_FALLBACK = 'proxy-p0';
 
+/** 代理失败的分类。流水线据此决定降级理由与提示语（T5-1），MUST NOT 只当成一个 Error */
+export type ProviderFailure = 'quota' | 'timeout' | 'http' | 'network' | 'bad-endpoint' | 'unknown';
+
+export class HookProviderError extends Error {
+  readonly failure: ProviderFailure;
+
+  constructor(failure: ProviderFailure, message?: string) {
+    super(message ?? `代理失败：${failure}`);
+    this.name = 'HookProviderError';
+    this.failure = failure;
+  }
+}
+
+export function isProviderError(value: unknown): value is HookProviderError {
+  return value instanceof HookProviderError;
+}
+
 async function callBackground(
   endpoint: string,
   action: HookRequestAction,
@@ -190,12 +207,19 @@ async function callBackground(
 ): Promise<ProxyEnvelope> {
   const message = { type: MSG_HOOK_REQUEST, endpoint, action, payload };
   const response = (await chrome.runtime.sendMessage(message)) as HookRequestResponse | undefined;
-  if (!response || !response.ok) throw new Error(`代理${action}失败：${response?.reason ?? 'no-response'}`);
+  if (!response) throw new HookProviderError('unknown', '代理无响应');
+  if (!response.ok) throw new HookProviderError(response.reason, `代理${action}失败：${response.reason}`);
   // background 原样转发服务端响应体：{ok,data,model,promptVersion,tokens}
   const envelope = response.data;
-  if (typeof envelope !== 'object' || envelope === null) throw new Error('代理响应不是对象');
-  const record = envelope as { ok?: unknown; data?: unknown; model?: unknown; promptVersion?: unknown };
-  if (record.ok === false) throw new Error(`代理${action}返回失败`);
+  if (typeof envelope !== 'object' || envelope === null) throw new HookProviderError('unknown', '代理响应不是对象');
+  const record = envelope as { ok?: unknown; data?: unknown; model?: unknown; promptVersion?: unknown; reason?: unknown };
+  if (record.ok === false) {
+    // 服务端自己也会给 reason：额度与超时要能一路传到 UI，别在这里压平成 http
+    const reason = record.reason;
+    const failure: ProviderFailure =
+      reason === 'quota' ? 'quota' : reason === 'timeout' ? 'timeout' : 'http';
+    throw new HookProviderError(failure, `代理${action}返回失败：${failure}`);
+  }
   return {
     data: record.data,
     model: typeof record.model === 'string' ? record.model : PROXY_MODEL_FALLBACK,

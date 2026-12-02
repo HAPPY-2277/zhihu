@@ -21,6 +21,8 @@ export interface HostHandle {
 export function mountHost(): HostHandle {
   const element = document.createElement('div');
   element.id = HOST_ID;
+  // 冷启动取数（5-3）：宿主挂上的时刻相对 navigationStart，验收脚本直接读，不靠人眼估
+  element.dataset.mountedAt = performance.now().toFixed(1);
   // 布局放 inline：页面里针对 div 的样式优先级高于 :host，inline 才稳。
   element.style.cssText =
     'position:fixed;right:24px;bottom:96px;z-index:2147483647;pointer-events:none;';

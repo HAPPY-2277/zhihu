@@ -12,6 +12,37 @@ export const MSG_HOOK_REQUEST = 'zhpet:hook-request';
 /** dashboard → background：查询「知识图谱邻居」（T4-6）。background 只转发，不缓存 */
 export const MSG_NEIGHBOR_REQUEST = 'zhpet:neighbor-request';
 
+/**
+ * 演示模式四开关（T5-4）。只在 `settings.demoMode === true` 时被 content 接受，
+ * 正常模式下这四个消息一律拒绝——演示能力不许漏进日常路径。
+ */
+export const MSG_DEMO_TRIGGER = 'zhpet:demo-trigger';
+export const MSG_DEMO_REPLAY = 'zhpet:demo-replay';
+export const MSG_DEMO_DEGRADE = 'zhpet:demo-degrade';
+export const MSG_DEMO_RESET = 'zhpet:demo-reset';
+
+export interface DemoCommandRequest {
+  type: typeof MSG_DEMO_TRIGGER | typeof MSG_DEMO_REPLAY | typeof MSG_DEMO_DEGRADE | typeof MSG_DEMO_RESET;
+}
+
+/**
+ * popup → background → content 的演示命令中转。
+ * 为什么要中转：popup 以独立标签页打开时（取证、录屏常见）「当前活动标签」就是它自己，
+ * 直接按 active tab 发消息会打空。background 按 URL 找最近一个知乎长文页，行为可预期。
+ */
+export const MSG_DEMO_RELAY = 'zhpet:demo-relay';
+
+export interface DemoRelayRequest {
+  type: typeof MSG_DEMO_RELAY;
+  command: DemoCommandRequest['type'];
+  /** 已知目标标签页时直接指定；缺省由 background 找最近的知乎长文页 */
+  tabId?: number;
+}
+
+export type DemoCommandResponse =
+  | { ok: true; detail: string }
+  | { ok: false; reason: 'demo-off' | 'no-pet' | 'not-ready' | 'blocked' | 'no-hook' };
+
 export interface GetStateRequest {
   type: typeof MSG_GET_STATE;
 }
@@ -55,7 +86,8 @@ export interface HookRequest {
 
 export type HookRequestResponse =
   | { ok: true; data: unknown }
-  | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' };
+  /** quota：服务端额度耗尽（429/403），与普通 http 失败分开，UI 要提示「换条路」而不是「网络抖了」 */
+  | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' | 'quota' };
 
 /** 邻居卡片：只带公开展示字段，不落盘、不进日志 */
 export interface NeighborItem {
@@ -77,4 +109,4 @@ export interface NeighborRequest {
 
 export type NeighborResponse =
   | { ok: true; items: NeighborItem[] }
-  | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' | 'empty' };
+  | { ok: false; reason: 'bad-endpoint' | 'timeout' | 'http' | 'network' | 'empty' | 'quota' };

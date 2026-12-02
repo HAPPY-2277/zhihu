@@ -3,7 +3,7 @@ import type { MutableRefObject, RefObject } from 'react';
 import { aggregateDay, isEmptyAggregate, type DayAggregate } from '../shared/footprint';
 import type { NeighborItem } from '../shared/messages';
 import type { FootprintDay } from '../shared/types';
-import { clearDemo, loadDashboardData, seedDemo, type DashboardData } from './data';
+import { clearAllLocalData, clearDemo, loadDashboardData, seedDemo, bytesInUse, type DashboardData } from './data';
 import { formatDwell, formatPercent, shortDate, weekdayOf } from './format';
 import { interpretDay, RHYTHM_LABEL, type Interpretation } from './interpret';
 import { fetchNeighbors, NEIGHBOR_FAIL_TEXT, type NeighborFailReason } from './neighbors';
@@ -31,6 +31,9 @@ interface DashboardDebug {
   select(contentId: string | null): void;
   setRenderer(kind: RendererKind): void;
   seed(): Promise<void>;
+  /** 清空全部本地数据（T5-6）；验收脚本用它拿清空后的字节数 */
+  clearAll(): Promise<{ removed: number; bytes: number }>;
+  bytes(): Promise<number>;
 }
 
 declare global {
@@ -121,6 +124,8 @@ export default function App(): React.ReactElement {
   const [neighborReload, setNeighborReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  /** 清空全部数据的两步确认（T5-6）：第一次点只是「上膛」，4s 内再点一次才真清 */
+  const [clearArmed, setClearArmed] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const onHover = useCallback((star: LayoutStar | null) => setHover(star), []);
@@ -217,6 +222,39 @@ export default function App(): React.ReactElement {
     }
   }, [reload]);
 
+  const runClearAll = useCallback(async (): Promise<{ removed: number; bytes: number }> => {
+    setBusy(true);
+    const result = await clearAllLocalData();
+    try {
+      setClearArmed(false);
+      await reload('real');
+      setToast(
+        result.removed < 0
+          ? '清空失败：有 key 没删掉，请重试。'
+          : `已清空 ${result.removed} 个 key，剩余占用 ${result.bytes} 字节。`,
+      );
+    } finally {
+      setBusy(false);
+    }
+    return result;
+  }, [reload]);
+
+  const handleClearAll = useCallback(() => {
+    if (!clearArmed) {
+      setClearArmed(true);
+      setToast('再点一次「确认清空」，会连设置与缓存一起清掉。');
+      return;
+    }
+    void runClearAll();
+  }, [clearArmed, runClearAll]);
+
+  // 4s 没点第二下就自动退回，避免误触
+  useEffect(() => {
+    if (!clearArmed) return;
+    const timer = window.setTimeout(() => setClearArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [clearArmed]);
+
   useEffect(() => {
     window.__zhpetDash = {
       readyAt: 0,
@@ -227,8 +265,10 @@ export default function App(): React.ReactElement {
       select: (contentId) => setSelectedId(contentId),
       setRenderer: (next) => setKind(next),
       seed: handleSeed,
+      clearAll: runClearAll,
+      bytes: bytesInUse,
     };
-  }, [kind, source, layout, handleSeed]);
+  }, [kind, source, layout, handleSeed, runClearAll]);
 
   useEffect(() => {
     if (!toast) return;
@@ -311,6 +351,17 @@ export default function App(): React.ReactElement {
             title={webglAvailable ? '强制切 2D 验证降级' : '本机 WebGL 不可用，已自动降级'}
           >
             {kind === '3d' ? '切 2D' : webglAvailable ? '切 3D' : '仅 2D'}
+          </button>
+
+          <button
+            type="button"
+            className={`btn ${clearArmed ? 'btn-danger' : 'btn-ghost'}`}
+            id="clear-all"
+            disabled={busy}
+            onClick={handleClearAll}
+            title="清空足迹、演示数据、引子缓存与设置；不可撤销"
+          >
+            {clearArmed ? '确认清空' : '清空全部数据'}
           </button>
         </div>
       </header>
@@ -509,6 +560,17 @@ export default function App(): React.ReactElement {
                     ? '演示数据是虚构的，不会拿去请求真实搜索。切回真实足迹后再试。'
                     : NEIGHBOR_FAIL_TEXT[neighbors.reason]}
                 </p>
+                {source === 'demo' ? null : (
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    id="neighbor-retry"
+                    disabled={!neighborTarget}
+                    onClick={() => setNeighborReload((value) => value + 1)}
+                  >
+                    重试
+                  </button>
+                )}
               </div>
             ) : null}
           </section>

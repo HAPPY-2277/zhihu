@@ -8,9 +8,10 @@ import { createPetView, type PetView } from './pet/gif';
 import { INITIAL, MIN_DWELL_MS, PET_STATES, tickEvent, transition, type PetEvent, type PetSnapshot, type PetState } from './pet/machine';
 import { PET_CSS } from './pet/style';
 import { createNotice, type NoticeHandle } from './notice';
+import { createFailureLayer, type FailureKind } from './anomaly';
 import { patchSettings, readSessionId, readSettings } from './settings';
 import { attachIntent } from './intent-dom';
-import { createHookPipeline, type HookPipeline } from './hook';
+import { buildTemplateHooks, bucketOf, createHookPipeline, sliceWindow, type HookPipeline, type HookRunResult } from './hook';
 import { createPersistentHookCache } from './hook-cache';
 import {
   createHookLimitStore,
@@ -21,6 +22,7 @@ import {
   type HookLimitStore,
 } from './limits';
 import { chromeLocalArea } from '../shared/storage';
+import { dlog } from '../shared/log';
 import { createFootprintStore, type FootprintStore } from '../shared/footprint-store';
 import { createSessionTracker, type SessionTrackerHandle } from './session-tracker';
 import { createMockProvider, createProxyProvider, type HookProvider } from './hook-provider';
@@ -28,12 +30,17 @@ import { HOOK_MAX_CHARS } from '../shared/deterministic';
 import { contentIdFromUrl } from '../shared/content-id';
 import {
   MSG_DEBUG_STATE,
+  MSG_DEMO_DEGRADE,
+  MSG_DEMO_REPLAY,
+  MSG_DEMO_RESET,
+  MSG_DEMO_TRIGGER,
   MSG_GET_STATE,
   MSG_NAVIGATION,
   type DebugStateResponse,
+  type DemoCommandResponse,
   type GetStateResponse,
 } from '../shared/messages';
-import type { AnomalyKind, HookSource, PetPosition, ReaderHandle } from '../shared/types';
+import type { AnomalyKind, HookSource, PetPosition, ReaderHandle, Settings } from '../shared/types';
 
 declare global {
   interface Window {
@@ -42,6 +49,8 @@ declare global {
 }
 
 const POLL_INTERVAL_MS = 200;
+/** 解析失败提示的等待窗口：reader 自己有 3s 重试窗口，别在它还在试的时候就报错 */
+const PARSE_FAILURE_DELAY_MS = 3_800;
 /** 停滞判定与状态机 tick 的节拍；状态机本身是纯函数，时间由这里给 */
 const PET_TICK_MS = 500;
 /** 阅读会话的中间落盘间隔：与契约 §3.2「5s 批量 flush」对齐，整页导航时最多丢一个周期 */
@@ -98,6 +107,10 @@ interface PageInstance {
   tracker: SessionTrackerHandle | null;
   /** 会话中间落盘的定时器（15s 一次），unmount 时清掉 */
   checkpointTimer: number;
+  /** 演示模式「强制降级」：下一次生成跳过模型，直接走模板（T5-4） */
+  forceDegrade: boolean;
+  /** 解析失败提示的延时器（3.8s），unmount 时清掉 */
+  parseTimer: number;
 }
 
 let current: PageInstance | null = null;
@@ -119,15 +132,62 @@ let hookLimitStore: HookLimitStore | null = null;
 let limitState: HookLimitState = EMPTY_LIMIT_STATE;
 /** T4-2：足迹攒批写盘；启动时清 14 天前的 key */
 let footprintStore: FootprintStore | null = null;
+/** T5-1：异常态提示卡（独立宿主，桌宠没挂上也要能提示） */
+const failureLayer = createFailureLayer(document);
+/** T5-4：演示模式是否开启；由 settings 与 storage.onChanged 双向维护 */
+let demoModeOn = false;
+/** 当前生效的引子提供方，演示模式切换时重建 */
+let activeProvider: HookProvider | null = null;
+/** provider 的关键配置指纹：代理地址或演示开关变了才重建，避免无关设置也重开流水线 */
+let providerKey = '';
+/** sessionId 异步读出后填这里；provider 构造是同步的，所以先给占位再由 bootstrap 覆盖 */
+let sessionIdForProvider = '';
+
+/**
+ * 选引子提供方：只按「有没有配置代理」决定，不看演示模式。
+ * 演示模式的职责是给演示者手动控制权（强制触发 / 回放 / 强制降级），
+ * 而不是偷偷把模型换掉——换了却不标注，比不换更糟（R06）。
+ * 没有代理时用本地模板，气泡与详情会带［演示］标记。
+ */
+function pickProvider(settings: Settings): HookProvider {
+  if (!settings.proxyEndpoint) return createMockProvider();
+  return createProxyProvider({ endpoint: settings.proxyEndpoint, sessionId: sessionIdForProvider });
+}
+
+/** 用新的设置重建 provider 与流水线：演示模式或代理地址变化后 MUST 立刻生效（T5-4 完成信号） */
+function rebuildProvider(settings: Settings): void {
+  demoModeOn = settings.demoMode;
+  providerKey = `${settings.demoMode ? 1 : 0}|${settings.proxyEndpoint ?? ''}`;
+  activeProvider = pickProvider(settings);
+  if (!hookCache) return;
+  pipeline = createHookPipeline({
+    provider: activeProvider,
+    cache: hookCache,
+    log: (entry) => {
+      if (!entry.ok || entry.step === 'cache') dlog('[zhpet-hook]', entry.step, `${entry.ms}ms`, entry.note ?? '');
+    },
+  });
+}
+
+/** 把降级理由映射成提示卡类型；返回 null 表示这次不算需要打扰用户的异常 */
+function failureOfDegrade(degrade: string | null | undefined): FailureKind | null {
+  if (degrade === 'timeout') return 'timeout';
+  if (degrade === 'quota') return 'quota';
+  if (degrade === 'gate' || degrade === 'schema' || degrade === 'no-window') return 'empty';
+  return null;
+}
 
 function renderPet(instance: PageInstance): void {
   const { pet, bubble, machine } = instance;
   if (!pet || !bubble) return;
   pet.setState(machine.state);
-  // 有引子就优先上屏（≤42 字）：GIF 还在 working 态（最短驻留 1.5s）时文案就该出现，
-  // 否则会被 working 的占位文本盖掉——实测就是这么发现气泡里一直是「让我琢磨琢磨」的
-  if (instance.lastHook && (machine.state === 'hook' || machine.state === 'working')) {
-    bubble.show(instance.lastHook.text, 'warm', HOOK_MAX_CHARS);
+  // 有引子就优先上屏（≤42 字）：只要 lastHook 在，文案就必须可见。
+  // 不按状态门控的原因：状态机有 1.5s 最短驻留（E06），刚重置或刚换页时 hook-start 会被挡回，
+  // 此时若还等状态切到 hook/working，气泡就会显示成「我在这儿」这种占位文本（实测踩到过）。
+  if (instance.lastHook) {
+    // R06：模板/保底产出必须能被一眼认出来，不能让人误以为是模型写的（P3 §6.4 遗留）
+    const label = instance.lastHook.source === 'llm' ? '' : '［演示］';
+    bubble.show(`${label}${instance.lastHook.text}`, 'warm', HOOK_MAX_CHARS);
     return;
   }
   const text = PLACEHOLDER[machine.state];
@@ -142,41 +202,83 @@ function applyEvent(instance: PageInstance, event: PetEvent): void {
   renderPet(instance);
 }
 
+/** 演示模式的「强制降级」：绕开 provider，直接用门禁前的模板出三条（结果仍要过门禁） */
+function degradeLocally(contentId: string, progress: number, paragraphs: Parameters<typeof sliceWindow>[0]): HookRunResult {
+  const { from, to } = sliceWindow(paragraphs, progress);
+  const window = paragraphs.slice(from, to);
+  const hooks = buildTemplateHooks({
+    contentId,
+    bucket: bucketOf(progress),
+    progress,
+    window,
+    tension: null,
+    now: Date.now(),
+  });
+  return { hooks, source: 'template', cached: false, degrade: 'quota', window: { from, to }, steps: [] };
+}
+
 /**
  * 一次引子生成（T3-3）。由离开意图触发，跑七步流水线，把结果挂到气泡上。
  * 失败与降级都不在这里判：流水线保证「要么有文案，要么明确没有」，这里只负责展示。
  */
-async function fireHook(instance: PageInstance): Promise<void> {
-  if (!pipeline || !hookCache || instance.generating) return;
+async function fireHook(instance: PageInstance, options: { ignoreLimit?: boolean } = {}): Promise<void> {
+  const skip = (why: string): void => {
+    if (instance.host) instance.host.element.dataset.hookSkip = why;
+  };
+  if (!hookCache) return skip('no-cache');
+  if (instance.generating) return skip('generating');
   const snapshot = instance.reader?.getSnapshot();
-  if (!snapshot?.eligible) return;
+  if (!snapshot?.eligible) return skip('ineligible');
 
   const paragraphs = instance.reader?.getParagraphs?.() ?? [];
-  if (paragraphs.length === 0) return;
+  if (paragraphs.length === 0) return skip('no-paragraphs');
+  if (instance.host) instance.host.element.dataset.hookSkip = '';
 
   instance.generating = true;
   const hookStartedAt = Date.now();
   try {
     const contentId = await instance.contentId;
-    // R02：单篇第 3 次与全局 30 分钟冷却 MUST 拦在生成前，省额度也不打扰
+    // R02：单篇第 3 次与全局 30 分钟冷却 MUST 拦在生成前，省额度也不打扰。
+    // 演示模式下的「强制触发」是唯一例外，且只在 demoMode 打开时可达（T5-4）。
     const decision = evaluateHookLimit(limitState, contentId, hookStartedAt);
-    if (!decision.allowed) {
+    if (!decision.allowed && !options.ignoreLimit) {
       if (instance.host) {
         instance.host.element.dataset.hookBlocked = decision.reason;
         instance.host.element.dataset.hookCount = String(decision.count);
       }
-      console.debug('[zhpet-hook] blocked', decision.reason, `count=${decision.count}`);
+      dlog('[zhpet-hook] blocked', decision.reason, `count=${decision.count}`);
       return;
     }
     if (instance.host) instance.host.element.dataset.hookBlocked = '';
 
     applyEvent(instance, { type: 'hook-start', now: hookStartedAt });
-    const result = await pipeline.run({
-      contentId,
-      title: snapshot.title,
-      progress: snapshot.progress,
-      paragraphs,
-    });
+    let result: HookRunResult;
+    if (instance.forceDegrade) {
+      // 演示模式的「强制降级」：不调模型，直接用模板（T5-4）；只降一次，避免开关忘了关
+      instance.forceDegrade = false;
+      result = degradeLocally(contentId, snapshot.progress, paragraphs);
+    } else if (pipeline) {
+      result = await pipeline.run({
+        contentId,
+        title: snapshot.title,
+        progress: snapshot.progress,
+        paragraphs,
+      });
+    } else {
+      return skip('no-pipeline');
+    }
+
+    // T5-1：超时 / 额度 / 空结果都要有一条明确提示 + 重试入口，不能安静地坏掉
+    const failKind = failureOfDegrade(result.degrade);
+    if (failKind) {
+      failureLayer.show(failKind, {
+        detail: failKind === 'empty' && result.hooks.length === 0 ? '没有产出可用文案' : undefined,
+        onRetry: () => void fireHook(instance),
+      });
+    } else {
+      failureLayer.hide();
+    }
+
     const hook = result.hooks[0];
     if (!hook || !instance.bubble) return;
 
@@ -208,6 +310,10 @@ async function fireHook(instance: PageInstance): Promise<void> {
       instance.lastHook = null;
       applyEvent(instance, { type: 'hook-close', now: Date.now() });
     }, 6000);
+  } catch (error) {
+    // 未预料的异常不能让气泡与状态机一起卡住：留一条痕，机器取数能看到
+    if (instance.host) instance.host.element.dataset.hookError = String(error);
+    console.warn('[zhpet-hook] 生成失败', error);
   } finally {
     instance.generating = false;
   }
@@ -307,6 +413,8 @@ function mount(url: string): void {
     hookShowTimer: 0,
     tracker: null,
     checkpointTimer: 0,
+    forceDegrade: false,
+    parseTimer: 0,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -379,6 +487,33 @@ function mount(url: string): void {
     instance.tracker?.checkpoint();
     void footprintStore?.flush();
   }, SESSION_CHECKPOINT_MS);
+
+  // T5-1：解析失败要说话。等 reader 自己的 3s 重试窗口过完再判断，
+  // 否则正文还在异步渲染时会误报；只有「确实一段都没拿到」才算失败，短正文是既定策略不算。
+  instance.parseTimer = window.setTimeout(() => {
+    if (current !== instance) return;
+    const latest = instance.reader?.getSnapshot();
+    if (!latest || latest.eligible || latest.reason !== 'no-content') return;
+
+    const retryParse = (): void => {
+      const next = instance.reader?.reparse?.();
+      if (next?.eligible) {
+        // 重新解析成功后补挂桌宠：正常路径里这段由 reader 的 onUpdate 完成
+        if (!instance.host) instance.host = mountHost();
+        if (instance.host && !instance.pet) attachPet(instance, instance.host);
+        return;
+      }
+      failureLayer.show('parse', {
+        detail: `仍然只有 ${next?.paragraphCount ?? 0} 段，刷新页面试试`,
+        onRetry: retryParse,
+      });
+    };
+
+    failureLayer.show('parse', {
+      detail: `有效段落 ${latest.paragraphCount}`,
+      onRetry: retryParse,
+    });
+  }, PARSE_FAILURE_DELAY_MS);
   // 切标签页 / 关窗前立刻落一次：pagehide 的异步写入在整页导航时可能被中断
   document.addEventListener(
     'visibilitychange',
@@ -402,6 +537,7 @@ function unmount(): void {
   instance.tracker = null;
   if (instance.tickTimer) window.clearInterval(instance.tickTimer);
   if (instance.checkpointTimer) window.clearInterval(instance.checkpointTimer);
+  if (instance.parseTimer) window.clearTimeout(instance.parseTimer);
   if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
   if (instance.hookShowTimer) window.clearTimeout(instance.hookShowTimer);
   instance.controller.abort();
@@ -452,11 +588,69 @@ function forceState(state: PetState): DebugStateResponse {
   return { ok: true, pet: state };
 }
 
+/** 演示模式四开关（T5-4）。未开演示模式一律拒绝，演示能力不许漏进日常路径 */
+function demoCommand(type: string): DemoCommandResponse {
+  if (!demoModeOn) return { ok: false, reason: 'demo-off' };
+  const instance = current;
+  if (!instance?.reader) return { ok: false, reason: 'not-ready' };
+  if (!instance.reader.getSnapshot().eligible) return { ok: false, reason: 'not-ready' };
+
+  if (type === MSG_DEMO_TRIGGER) {
+    if (!instance.pet) return { ok: false, reason: 'no-pet' };
+    void fireHook(instance, { ignoreLimit: true });
+    return { ok: true, detail: '已强制触发一次引子' };
+  }
+
+  if (type === MSG_DEMO_REPLAY) {
+    if (!instance.lastHook) {
+      void fireHook(instance, { ignoreLimit: true });
+      return { ok: true, detail: '还没有上一条，先生成一条' };
+    }
+    // 回放只重放上屏动作：不重新算限流、不消耗额度，机器取数仍读同一份 dataset
+    const hook = instance.lastHook;
+    instance.machine = { state: 'hook', since: Date.now() };
+    instance.lastHook = hook;
+    renderPet(instance);
+    if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
+    instance.hookTimer = window.setTimeout(() => {
+      instance.hookTimer = 0;
+      instance.lastHook = null;
+      applyEvent(instance, { type: 'hook-close', now: Date.now() });
+    }, 6000);
+    return { ok: true, detail: '回放上一条引子' };
+  }
+
+  if (type === MSG_DEMO_DEGRADE) {
+    instance.forceDegrade = true;
+    void fireHook(instance, { ignoreLimit: true });
+    return { ok: true, detail: '本次生成走模板降级' };
+  }
+
+  // MSG_DEMO_RESET：把本页的内存态清回初始，盘上的真实足迹一个字节都不动
+  limitState = EMPTY_LIMIT_STATE;
+  void hookLimitStore?.save(limitState);
+  // 重置也要清引子缓存：不清的话「强制触发」会命中原先的模板结果，根本走不到模型
+  void hookCache?.clear();
+  failureLayer.hide();
+  instance.forceDegrade = false;
+  instance.lastHook = null;
+  if (instance.host) {
+    instance.host.element.dataset.hookDegrade = '';
+    instance.host.element.dataset.hookSource = '';
+    instance.host.element.dataset.hookBlocked = '';
+  }
+  if (instance.hookTimer) window.clearTimeout(instance.hookTimer);
+  instance.hookTimer = 0;
+  instance.machine = { state: 'greet', since: Date.now() };
+  renderPet(instance);
+  return { ok: true, detail: '限流计数与演示状态已重置' };
+}
+
 // 整页只注册一个消息监听：实例随 SPA 切换重建，监听器不随实例累积。
 function onMessage(
   message: unknown,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response?: GetStateResponse | DebugStateResponse) => void,
+  sendResponse: (response?: GetStateResponse | DebugStateResponse | DemoCommandResponse) => void,
 ): void {
   const payload = message as { type?: unknown; state?: unknown } | null;
   if (payload?.type === MSG_NAVIGATION) {
@@ -470,6 +664,15 @@ function onMessage(
   if (payload?.type === MSG_DEBUG_STATE) {
     const state = payload.state as PetState;
     sendResponse(PET_STATES.includes(state) ? forceState(state) : { ok: false, reason: 'no-pet' });
+    return;
+  }
+  if (
+    payload?.type === MSG_DEMO_TRIGGER ||
+    payload?.type === MSG_DEMO_REPLAY ||
+    payload?.type === MSG_DEMO_DEGRADE ||
+    payload?.type === MSG_DEMO_RESET
+  ) {
+    sendResponse(demoCommand(payload.type));
   }
 }
 
@@ -492,22 +695,46 @@ async function bootstrap(): Promise<void> {
   // T3-9：限流状态从盘上恢复；读失败按空状态处理，宁可少出一条也不越红线
   hookLimitStore = createHookLimitStore(chromeLocalArea());
   limitState = await hookLimitStore.load();
-  console.debug('[zhpet] hook cache', `loaded=${hydration.loaded}`, `pruned=${hydration.pruned}`);
+  dlog('[zhpet] hook cache', `loaded=${hydration.loaded}`, `pruned=${hydration.pruned}`);
 
-  // 未配置代理（或演示模式）走本地 mock：不联网、不花额度，产物标记为 template（R06）
-  let provider: HookProvider;
-  if (settings.demoMode || !settings.proxyEndpoint) {
-    provider = createMockProvider();
-    console.info('[zhpet] 未配置代理或处于演示模式，引子由本地模板产出（source=template）');
-  } else {
-    provider = createProxyProvider({ endpoint: settings.proxyEndpoint, sessionId: await readSessionId() });
-  }
+  // 未配置代理时走本地 mock：不联网、不花额度，产物标记为 template（R06）
+  sessionIdForProvider = await readSessionId();
+  rebuildProvider(settings);
+  dlog('[zhpet] provider', activeProvider?.source ?? 'none', `demo=${settings.demoMode}`);
+
+  // 演示模式开关必须「切换即生效」：storage 一变就重建 provider，不用刷新页面（T5-4）
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.settings) return;
+    void readSettings().then((next) => {
+      const nextKey = `${next.demoMode ? 1 : 0}|${next.proxyEndpoint ?? ''}`;
+      if (nextKey === providerKey) return;
+      rebuildProvider(next);
+      if (!next.demoMode) {
+        // 关掉演示模式不能留残留：降级开关、提示卡与 dataset 标记一并收回（5-2 的判定口）
+        failureLayer.hide();
+        const instance = current;
+        if (instance) {
+          instance.forceDegrade = false;
+          instance.lastHook = null;
+          if (instance.host) {
+            instance.host.element.dataset.hookDegrade = '';
+            instance.host.element.dataset.hookSource = '';
+            instance.host.element.dataset.hookBlocked = '';
+          }
+          if (instance.pet) {
+            instance.machine = { state: 'idle', since: Date.now() };
+            renderPet(instance);
+          }
+        }
+      }
+    });
+  });
   // T4-2：足迹写盘层与 14 天清理；pagehide 强制 flush，避免关页丢最后一批
   const area = chromeLocalArea();
   if (area) {
     footprintStore = createFootprintStore({ area });
     void footprintStore.prune().then((pruned) => {
-      if (pruned.length > 0) console.debug('[zhpet] 清理过期足迹', pruned.length, '个 key');
+      if (pruned.length > 0) dlog('[zhpet] 清理过期足迹', pruned.length, '个 key');
     });
     window.addEventListener(
       'pagehide',
@@ -517,15 +744,6 @@ async function bootstrap(): Promise<void> {
       { once: true },
     );
   }
-
-  pipeline = createHookPipeline({
-    provider,
-    cache,
-    log: (entry) => {
-      // 只记步骤、耗时与计数；正文与文案不进日志（§0.7）
-      if (!entry.ok || entry.step === 'cache') console.debug('[zhpet-hook]', entry.step, `${entry.ms}ms`, entry.note ?? '');
-    },
-  });
 
   chrome.runtime.onMessage.addListener(onMessage);
   // E04：webNavigation 为主信号（background 转发），200ms 轮询兜底；不覆写 history.pushState。

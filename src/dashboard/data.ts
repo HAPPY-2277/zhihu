@@ -108,3 +108,49 @@ export async function clearDemo(): Promise<void> {
     // 清不掉就留着，页面上的「演示数据」标识会继续显示，不会误当真实数据
   }
 }
+
+interface BytesApi {
+  getBytesInUse?(keys: string | string[] | null): Promise<number>;
+}
+
+function storageLocal(): (LocalAreaLike & BytesApi) | null {
+  const chromeApi = (globalThis as { chrome?: { storage?: { local?: LocalAreaLike & BytesApi } } }).chrome;
+  return chromeApi?.storage?.local ?? null;
+}
+
+interface LocalAreaLike {
+  get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+}
+
+/** 当前扩展存储占用（字节）。5-8 的「清空后归零」用这个判定，不信页面自己的计数 */
+export async function bytesInUse(): Promise<number> {
+  const area = storageLocal();
+  if (!area?.getBytesInUse) return 0;
+  try {
+    return await area.getBytesInUse(null);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 清空全部本地数据（T5-6）：足迹、演示数据、引子缓存、限流状态、设置一次清掉。
+ * 先取 key 列表再 remove，而不是 clear()——remove 走的还是我们的封装，失败语义一致，
+ * 也便于把「清掉了几个 key」写进取证。
+ */
+export async function clearAllLocalData(): Promise<{ removed: number; bytes: number }> {
+  const area = storageLocal();
+  if (!area) return { removed: 0, bytes: 0 };
+  let removed = 0;
+  try {
+    const all = await area.get(null);
+    const keys = Object.keys(all);
+    if (keys.length > 0) await area.remove(keys);
+    removed = keys.length;
+  } catch {
+    return { removed: -1, bytes: await bytesInUse() };
+  }
+  return { removed, bytes: await bytesInUse() };
+}

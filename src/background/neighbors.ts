@@ -6,7 +6,7 @@
  * 日志只记状态码与条数：Query 是帖子标题，同样不进日志（§0.7）。
  */
 import type { NeighborItem, NeighborResponse } from '../shared/messages';
-import { isAllowedEndpoint } from './proxy';
+import { isAllowedEndpoint, reasonOfStatus } from './proxy';
 
 export const NEIGHBOR_TIMEOUT_MS = 4000;
 export const NEIGHBOR_DEFAULT_COUNT = 5;
@@ -91,7 +91,7 @@ export async function forwardNeighbors(options: ForwardNeighborsOptions): Promis
     });
     const items = response.ok ? sanitizeNeighborItems(await readItems(response)) : [];
     options.log?.({ ms: now() - startedAt, status: response.status, count: items.length });
-    if (!response.ok) return { ok: false, reason: 'http' };
+    if (!response.ok) return { ok: false, reason: reasonOfStatus(response.status) };
     if (items.length === 0) return { ok: false, reason: 'empty' };
     return { ok: true, items };
   } catch {

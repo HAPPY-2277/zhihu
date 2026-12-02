@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Paragraph } from '../../src/shared/types';
 import { isAnchored } from '../../src/shared/deterministic';
-import { createMockProvider, restInTenths, type HookProvider } from '../../src/content/hook-provider';
+import { createMockProvider, restInTenths, HookProviderError, type HookProvider } from '../../src/content/hook-provider';
 import {
   MAX_HOOKS,
   STEP_BUDGET_MS,
@@ -271,8 +271,23 @@ describe('降级链（E09 / 3-8）', () => {
     expect(result.hooks.every((hook) => hook.source === 'template')).toBe(true);
   });
 
-  it('模型一直不返回 → 生成步超时降级，不会把页面吊死', async () => {
-    vi.useFakeTimers();
+  it('额度耗尽 → 降级理由记 quota，与普通 provider 失败区分（T5-1）', async () => {
+    const base = createMockProvider();
+    const provider: HookProvider = {
+      ...base,
+      generateHooks: async () => {
+        throw new HookProviderError('quota');
+      },
+    };
+    const pipeline = createHookPipeline({ provider, cache: createMemoryHookCache() });
+    const result = await pipeline.run(runInput(0.4));
+
+    expect(result.degrade).toBe('quota');
+    // 仍然必须给出可展示的兜底文案，额度问题不等于这一屏没有内容
+    expect(result.hooks.length).toBeGreaterThan(0);
+  });
+
+  it('模型一直不返回 → 生成步超时降级，不会把页面吊死', async () => {    vi.useFakeTimers();
     try {
       const base = createMockProvider();
       const provider: HookProvider = { ...base, generateHooks: () => new Promise(() => {}) };
