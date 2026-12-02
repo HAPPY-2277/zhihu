@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-02",
+  "provider": "zhida-fast-1p5",
+  "endpoint": "https://developer.zhihu.com/v1/chat/completions",
+  "mode": "oneshot（单次调用出三条草稿，不单独抽张力点）",
+  "note": "只统计 HTTP 200 的端到端耗时；429 由上游限流返回，单独计数，不计入延迟样本。",
+  "samples": [
+    {
+      "ms": 2566,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 6s"
+    },
+    {
+      "ms": 2452,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 6s"
+    },
+    {
+      "ms": 2496,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 6s"
+    },
+    {
+      "ms": 1928,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 6s"
+    },
+    {
+      "ms": 1894,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 3.8s"
+    },
+    {
+      "ms": 2020,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 3.8s"
+    },
+    {
+      "ms": 2336,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 3.8s"
+    },
+    {
+      "ms": 1970,
+      "kind": "curl",
+      "config": "3000 字窗口，预算 3.8s"
+    },
+    {
+      "ms": 3263,
+      "kind": "extension",
+      "config": "真实长文 p/713794852，窗口到第 108 段"
+    },
+    {
+      "ms": 3197,
+      "kind": "extension",
+      "config": "真实长文 p/713794852，窗口到第 108 段"
+    },
+    {
+      "ms": 2037,
+      "kind": "extension",
+      "config": "真实长文 p/713794852，第三次触发（关登录弹窗前）"
+    }
+  ],
+  "transport": {
+    "ok_200": 24,
+    "rate_limited_429": 11,
+    "other_errors": 0
+  },
+  "schema": {
+    "first_pass_ok": 24,
+    "first_pass_total": 24,
+    "rate": 1.0,
+    "note": "所有 200 响应都能被 handler 解析并通过 Schema；429 属传输失败，不计入 Schema 分母。"
+  }
+}

@@ -35,10 +35,24 @@ export const WINDOW_SPAN = 0.35;
 export const PIPELINE_BUDGET_MS = 2500;
 /** 每步预算：三者相加 2.3s，给调度留 200ms 余量 */
 export const STEP_BUDGET_MS = { tension: 900, generate: 1000, rewrite: 400 } as const;
+/**
+ * 单次生成（直答）预算：直答单次实测 1.9–2.6s（只出草稿），无法塞进 2.5s 的三步链。
+ * 这条模式下张力点与草稿由同一次调用返回，跳过独立的 tension / rewrite 两步。
+ */
+export const SINGLE_PIPELINE_BUDGET_MS = 4000;
+export const SINGLE_STEP_BUDGET_MS = 3800;
 /** 一次最多三条候选（契约 §2.1） */
 export const MAX_HOOKS = 3;
 /** 保底真诚版：不假装知道后文写了什么，只承认「你还没看完」 */
 export const FALLBACK_TEXT = '还剩一些没看，要不先别急着关？';
+/** 单次生成模式下送给 provider 的空张力点（服务端会用自己的抽取结果，不读它） */
+const EMPTY_TENSION: TensionPoints = {
+  turns: [],
+  conclusions: [],
+  counterintuitive: [],
+  evidence: [],
+  controversies: [],
+};
 
 export type StepName = 'slice' | 'cache' | 'tension' | 'generate' | 'schema' | 'gate' | 'rewrite';
 export type DegradeReason = 'no-window' | 'timeout' | 'provider-error' | 'schema' | 'gate';
@@ -286,7 +300,8 @@ export function createHookPipeline(deps: HookPipelineDeps): HookPipeline {
       window: windowParagraphs.map((paragraph) => paragraph.text),
       windowStart: from,
     };
-    const deadline = startedAt + PIPELINE_BUDGET_MS;
+    const singleShot = provider.singleShot === true;
+    const deadline = startedAt + (singleShot ? SINGLE_PIPELINE_BUDGET_MS : PIPELINE_BUDGET_MS);
     const tokens = extractRevealTokens(windowText);
 
     /** 每步统一入口：log + 剩余预算裁剪，超预算立即抛 TimeoutError 交给降级 */
@@ -349,13 +364,17 @@ export function createHookPipeline(deps: HookPipelineDeps): HookPipeline {
     let degrade: DegradeReason | null = null;
 
     try {
-      const extracted = await step('tension', STEP_BUDGET_MS.tension, () => provider.extractTension(providerInput));
-      tension = extracted;
+      // 单次生成没有独立的第 2 步：张力点由同一次调用返回，失败时降级模板不带张力点
+      const extracted = singleShot
+        ? EMPTY_TENSION
+        : await step('tension', STEP_BUDGET_MS.tension, () => provider.extractTension(providerInput));
+      tension = singleShot ? null : extracted;
 
       let parsed: Hook[] = [];
       // E08：不合法重试 1 次；两次都不合法才算失败，且必须走降级而不是静默
       for (let attempt = 0; attempt < 2 && parsed.length === 0; attempt += 1) {
-        const raw = await step('generate', STEP_BUDGET_MS.generate, () =>
+        const generateBudget = singleShot ? SINGLE_STEP_BUDGET_MS : STEP_BUDGET_MS.generate;
+        const raw = await step('generate', generateBudget, () =>
           provider.generateHooks({ ...providerInput, tension: extracted }),
         );
         parsed = validate(raw);
@@ -365,7 +384,10 @@ export function createHookPipeline(deps: HookPipelineDeps): HookPipeline {
       } else {
         const accepted = gate(parsed);
         if (accepted.length === 0) degrade = 'gate';
-        else {
+        else if (singleShot) {
+          // 直答没有独立改写：草稿已经过门禁，直接用
+          hooks = accepted;
+        } else {
           try {
             const rewrites = await step('rewrite', STEP_BUDGET_MS.rewrite, () => provider.rewrite(accepted, providerInput));
             hooks = applyRewrite(accepted, rewrites);

@@ -97,6 +97,7 @@ describe('proxy provider', () => {
     await provider.generateHooks({ ...input, tension });
 
     expect(sent).toHaveLength(2);
+    expect(sent.map((message) => message.action)).toEqual(['tension', 'oneshot']);
     for (const message of sent) {
       expect(message.type).toBe(MSG_HOOK_REQUEST);
       expect(message.endpoint).toBe('https://proxy.example.com');
@@ -132,7 +133,12 @@ describe('proxy provider', () => {
       runtime: {
         sendMessage: vi.fn(async () => ({
           ok: true,
-          data: { ok: true, data: drafts, model: 'drill-model-v1', promptVersion: 'hook-p1' },
+          data: {
+            ok: true,
+            data: { hooks: drafts },
+            model: 'drill-model-v1',
+            promptVersion: 'hook-p1',
+          },
         })),
       },
     });

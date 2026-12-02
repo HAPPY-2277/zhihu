@@ -128,6 +128,63 @@ describe('七步流水线（本地 mock provider）', () => {
     }
   });
 
+  it('单次生成模式跳过独立张力点与改写，只调一次 provider', async () => {
+    const base = createMockProvider();
+    const calls = { tension: 0, generate: 0, rewrite: 0 };
+    const provider: HookProvider = {
+      ...base,
+      singleShot: true,
+      extractTension: (input) => {
+        calls.tension += 1;
+        return base.extractTension(input);
+      },
+      generateHooks: (input) => {
+        calls.generate += 1;
+        return base.generateHooks(input);
+      },
+      rewrite: (hooks, input) => {
+        calls.rewrite += 1;
+        return base.rewrite(hooks, input);
+      },
+    };
+    const logs: string[] = [];
+    const pipeline = createHookPipeline({
+      provider,
+      cache: createMemoryHookCache(),
+      log: (entry) => logs.push(entry.step),
+    });
+    const result = await pipeline.run(runInput(0.4));
+
+    expect(calls).toEqual({ tension: 0, generate: 1, rewrite: 0 });
+    expect(logs).toEqual(['slice', 'cache', 'generate', 'schema', 'gate']);
+    expect(result.degrade).toBeNull();
+    expect(result.hooks).toHaveLength(MAX_HOOKS);
+  });
+
+  it('单次生成模式的超时预算放宽到 3.8s，不会在 2.5s 处提前放弃', async () => {
+    vi.useFakeTimers();
+    try {
+      const base = createMockProvider();
+      const provider: HookProvider = { ...base, singleShot: true, generateHooks: () => new Promise(() => {}) };
+      const pipeline = createHookPipeline({ provider, cache: createMemoryHookCache() });
+
+      let settled = false;
+      const pending = pipeline.run(runInput(0.4)).then((value) => {
+        settled = true;
+        return value;
+      });
+      await vi.advanceTimersByTimeAsync(2600);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1400);
+      const result = await pending;
+      expect(result.degrade).toBe('timeout');
+      expect(result.hooks.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('改写失败回退原稿：润色不该拖垮整条链', async () => {
     const base = createMockProvider();
     const provider: HookProvider = {
@@ -144,8 +201,7 @@ describe('七步流水线（本地 mock provider）', () => {
     expect(result.hooks[0]?.source).toBe('template');
   });
 
-  it('缓存命中直接返回：不再调用 provider，标记 cached', async () => {
-    const { provider, calls } = withCounter(createMockProvider());
+  it('缓存命中直接返回：不再调用 provider，标记 cached', async () => {    const { provider, calls } = withCounter(createMockProvider());
     const pipeline = createHookPipeline({ provider, cache: createMemoryHookCache() });
 
     const first = await pipeline.run(runInput(0.3));

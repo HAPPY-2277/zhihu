@@ -1,0 +1,61 @@
+{
+  "mode": "real",
+  "endpoint": "https://localhost:8445",
+  "article": "https://zhuanlan.zhihu.com/p/713794852",
+  "at": "2026-12-02T03:23:20.885Z",
+  "steps": [
+    {
+      "step": "first-trigger@55%",
+      "attrs": {
+        "progress": "0.330",
+        "eligible": "true",
+        "tracked": "1",
+        "hookBlocked": "",
+        "hookSource": "llm",
+        "hookDegrade": "",
+        "hookCached": "false",
+        "hookWindowTo": "108",
+        "hookSteps": "slice:0,cache!:0,generate:1885,schema:0,gate:1"
+      },
+      "bubble": "缓存省下的算力，最后都去哪了？",
+      "elapsedMs": 2037
+    }
+  ],
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "settings": {
+    "settings": {
+      "petEnabled": true,
+      "demoMode": false,
+      "noticeAcked": true,
+      "proxyEndpoint": "https://localhost:8445"
+    },
+    "cacheKeys": []
+  },
+  "injected": {
+    "host": true,
+    "paragraphs": 233,
+    "title": "【2024.09】Llama 3 Tech Report Note - 知乎",
+    "href": "https://zhuanlan.zhihu.com/p/713794852"
+  },
+  "storageAfterFirst": {
+    "keys": [
+      "footprints:2026-12-02",
+      "hookCache:1da8057f7721b342:3",
+      "hookLimits",
+      "sessionId",
+      "settings"
+    ],
+    "cacheKeys": [
+      "hookCache:1da8057f7721b342:3"
+    ],
+    "limits": {
+      "byContent": {
+        "1da8057f7721b342": {
+          "count": 1,
+          "lastAt": 1796181814966
+        }
+      },
+      "lastShownAt": 1796181814966
+    }
+  }
+}

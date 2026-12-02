@@ -63,15 +63,22 @@ export function llmConfigFromEnv(
   };
 }
 
-export async function callLlm(config: LlmConfig, messages: ChatMessage[]): Promise<LlmResult> {
+export async function callLlm(
+  config: LlmConfig,
+  messages: ChatMessage[],
+  timeoutOverrideMs?: number,
+): Promise<LlmResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  const timeoutMs = Math.min(timeoutOverrideMs ?? config.timeoutMs, 3800);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await config.fetchImpl(`${config.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${config.apiKey}`,
+        // 知乎直答要求秒级时间戳；其他 OpenAI 兼容网关会忽略未知头
+        'x-request-timestamp': String(Math.floor(Date.now() / 1000)),
       },
       body: JSON.stringify({
         model: config.model,

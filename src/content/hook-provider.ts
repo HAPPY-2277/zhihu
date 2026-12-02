@@ -47,6 +47,11 @@ export interface HookProvider {
   readonly promptVersion: string;
   /** 本条链路的来源标记。mock 走 template，真实模型走 llm，UI 据此标注（R06） */
   readonly source: HookSource;
+  /**
+   * 单次生成：张力点与草稿由一次调用返回，流水线据此跳过独立的 tension / rewrite 两步。
+   * 知乎直答单次 2–3s，三次串行塞不进 2.5s 预算，故走这条路径。
+   */
+  readonly singleShot?: boolean;
   extractTension(input: HookProviderInput): Promise<TensionPoints>;
   /** 返回未校验的原始对象数组，交给 pipeline 过 Schema（T3-5） */
   generateHooks(input: HookProviderInput & { tension: TensionPoints }): Promise<unknown[]>;
@@ -242,6 +247,7 @@ export function createProxyProvider(options: ProxyProviderOptions): HookProvider
     model: PROXY_MODEL_FALLBACK, // 实际 id 随响应回填到每条 Hook；部署后按留档要求核对
     promptVersion: PROXY_PROMPT_FALLBACK,
     source: 'llm',
+    singleShot: true,
     async extractTension(input) {
       const payload = outboundOf(input, options.sessionId);
       if (!payload) throw new Error('出站载荷不合法');
@@ -260,8 +266,12 @@ export function createProxyProvider(options: ProxyProviderOptions): HookProvider
     async generateHooks(input) {
       const payload = outboundOf(input, options.sessionId);
       if (!payload) throw new Error('出站载荷不合法');
-      const envelope = await callBackground(options.endpoint, 'generate', payload);
-      return draftHooks(envelope.data, input, envelope.model, envelope.promptVersion);
+      // 单次生成：服务端返回 { tension, hooks }，张力点只用于本地降级，这里只取草稿
+      const envelope = await callBackground(options.endpoint, 'oneshot', payload);
+      const data = envelope.data;
+      const drafts =
+        typeof data === 'object' && data !== null ? (data as { hooks?: unknown }).hooks : undefined;
+      return draftHooks(drafts, input, envelope.model, envelope.promptVersion);
     },
     async rewrite(hooks, input) {
       const payload = outboundOf(input, options.sessionId);

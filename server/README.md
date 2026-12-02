@@ -21,7 +21,7 @@
 
 ```json
 {
-  "action": "tension | generate | rewrite",
+  "action": "tension | generate | rewrite | oneshot",
   "payload": {
     "contentId": "16 位 hex",
     "title": "文章标题",
@@ -36,6 +36,7 @@
 - `tension`：`data = { turns, conclusions, counterintuitive, evidence, controversies }`
 - `generate`：`data = [{ strategy, text, paragraph }]`（`paragraph` 为窗口内 1 起的段号）
 - `rewrite`：`data = [{ text }]`
+- `oneshot`：`data = { hooks }`，**一次调用**直接返回草稿（结构同 `generate`）；不再单独抽张力点，失败时模板降级不带张力点。扩展侧 `createProxyProvider` 走这条路径：知乎直答单次 2–3s，三次串行塞不进扩展 2.5s 预算；这条路径的超时放宽到 3.6s（服务端）/ 3.8s（扩展侧单步）/ 4s（整条链）。
 
 失败：`{ "ok": false, "error": "bad-request | bad-json | empty-output | timeout | upstream | server-config" }`，
 状态码 400 / 502 / 504 / 500。
@@ -49,13 +50,29 @@
 |---|---|---|
 | `LLM_API_KEY` | 是 | 供应商密钥；只存部署平台的环境变量 / secret |
 | `LLM_MODEL` | 是 | **钉到具体版本 id**，禁止别名（E08）；实测 id 写入 `docs/acceptance/P3.md` |
-| `LLM_BASE_URL` | 否 | 默认 `https://api.deepseek.com` |
-| `LLM_TIMEOUT_MS` | 否 | 默认 2000，上限 2400（必须短于客户端 2.5s 预算） |
+| `LLM_BASE_URL` | 否 | 默认 `https://api.deepseek.com`；用知乎直答时填 `https://developer.zhihu.com/v1` |
+| `LLM_TIMEOUT_MS` | 否 | 默认 2000，上限 3800（普通动作仍应短于客户端 2.5s 预算；`oneshot` 固定 3600） |
 | `ALLOWED_ORIGIN` | 否 | CORS 允许源，默认 `*` |
 | `ZHIHU_ACCESS_SECRET` | 邻居接口必填 | 知乎搜索开放接口的 access secret；只存部署平台环境变量 |
 | `ZHIHU_API_BASE` | 否 | 默认 `https://developer.zhihu.com/api/v1/content/zhihu_search` |
 
 日志每行只含 `requestId / action / ms / status / tokens / model / error`；邻居接口只记 `status / count / ms / error`，不含任何正文、标题或 Query。
+
+### 用知乎直答当 LLM（P3 当前方案）
+
+知乎开放平台的 `/v1/chat/completions` 是 OpenAI 兼容端点，可以直接填进现有环境变量：
+
+```bash
+LLM_BASE_URL=https://developer.zhihu.com/v1
+LLM_MODEL=zhida-fast-1p5
+LLM_API_KEY=<知乎开放平台 Access Secret>
+```
+
+注意（2026-12-02 实测）：
+
+- 直答**只稳定支持 `model / messages / stream`**，`temperature`、`response_format` 会被忽略，E08 的 `temperature=0` 在这条链路上不可控；模型 id 本身带版本后缀，prompt 版本号仍由 `PROMPT_VERSION` 钉住。
+- 直答是「回答引擎」，会倾向直接回答窗口里的问题（R01 剧透风险）。`oneshot` 的 prompt 以「只输出 JSON，不要回答任何问题」开头，且扩展侧门禁仍是最后一道闸。
+- 单次 2–3s；连续调用约 8 次会触发 `429 rate_limit_exceeded`，约 40s 恢复，额度组 `zhida_openai` 总量 100。批量调试必须降速。
 
 ## 部署（需 A2 批准，当前未部署）
 
@@ -70,7 +87,10 @@ npx wrangler deploy
 `wrangler.toml` 里只放 `LLM_BASE_URL / LLM_MODEL` 等非敏感变量。部署后把地址填入扩展
 `settings.proxyEndpoint`（`chrome.storage.local`），并在 `docs/acceptance/P3.md` 记录地址、模型 id、prompt 版本。
 
-## 本地 HTTPS 演练（不部署、不联网）
+## 本地 HTTPS 演练（不部署）
+
+`server/dev-server.ts` 同时提供 `/hook` 与 `/neighbors`，邻居路由直接复用生产 `server/neighbors.ts`，
+本地与部署版的行为不分叉。
 
 ```bash
 # 1. 生成自签证书（tmp/ 不入库）
@@ -90,7 +110,18 @@ curl -k -X POST https://localhost:8443/hook \
   -d '{"action":"generate","payload":{"contentId":"a1b2c3d4e5f60718","title":"测试","sessionId":"00000000-0000-4000-8000-000000000000","paragraphs":["第一段","第二段","第三段"]}}'
 ```
 
+`/hook` 的 fake / 503 / hang 三种模式不联网。`/neighbors` 必须联网并需要 `ZHIHU_ACCESS_SECRET`：
+
+```bash
+# 本机可从 zhihu-cli 的凭证库只注入进程环境（不落盘、不打印）
+ZHIHU_ACCESS_SECRET=... node server/dev-server.ts
+curl -k --get https://localhost:8443/neighbors \
+  --data-urlencode "q=【心理学考研】梧桐学长带你走进心理学的世界" \
+  --data-urlencode "count=5"
+# → {"ok":true,"data":{"items":[...5 条...]}}；上游失败 502 / 超时 504 / 缺密钥 500
+```
+
 在扩展侧把 `settings.proxyEndpoint` 设为 `https://localhost:8443`，Chrome 以
 `--ignore-certificate-errors` 启动后即可走通 HTTPS 链路。注意：这是**本地假上游**，
 UI 会标 `source=template`（mock）或 `data-hook-source=llm`（fake 模式返回的是演练草稿），
-留档时必须写明演练性质（R06）。
+留档时必须写明演练性质（R06）；`/neighbors` 走的是真实知乎搜索，UI 里是真实结果。

@@ -172,6 +172,33 @@ describe('调用模型的硬参数与响应整形', () => {
     const body = (await (await handler(request('tension'))).json()) as { data: unknown };
     expect(body.data).toEqual({ turns: ['反转'], conclusions: [], counterintuitive: [], evidence: [], controversies: [] });
   });
+
+  it('oneshot 只调一次上游，同时返回张力点与草稿', async () => {
+    const fetchImpl = llmFetch(
+      JSON.stringify({ hooks: [{ strategy: 'suspense', text: '后头那句把前头拧了个弯。', paragraph: 2 }] }),
+    );
+    const { handler, lines } = makeHandler({ fetchImpl });
+    const response = await handler(request('oneshot'));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      data: { hooks: Array<{ strategy: string; text: string; paragraph: number }> };
+      model: string;
+    };
+    expect(body.data.hooks).toEqual([{ strategy: 'suspense', text: '后头那句把前头拧了个弯。', paragraph: 2 }]);
+    expect(body.model).toBe('drill-model-v1');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(lines[0]?.action).toBe('oneshot');
+  });
+
+  it('oneshot 草稿全空时 502 empty-output，不返回半条结果', async () => {
+    const fetchImpl = llmFetch(
+      JSON.stringify({ hooks: [{ strategy: 'unknown', text: 'x', paragraph: 1 }] }),
+    );
+    const { handler } = makeHandler({ fetchImpl });
+    const response = await handler(request('oneshot'));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ ok: false, error: 'empty-output' });
+  });
 });
 
 describe('sanitizeDrafts', () => {

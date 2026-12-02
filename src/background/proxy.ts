@@ -11,8 +11,10 @@ import type { HookRequestAction, HookRequestResponse } from '../shared/messages'
 import type { OutboundPayload } from '../shared/types';
 import { OUTBOUND_KEYS } from '../shared/outbound';
 
-/** 单次转发上限。整条链预算 2.5s（E09），这里不能比它更宽 */
+/** 分步链路单次转发上限。整条链预算 2.5s（E09），这里不能比它更宽 */
 export const PROXY_TIMEOUT_MS = 2500;
+/** 单次生成（直答）上限：直答实测 2–3s，仍要留出降级余量 */
+export const PROXY_TIMEOUT_MS_ONESHOT = 5000;
 
 /** 只允许 https：代理是公网服务，明文 http 会把正文暴露在链路上 */
 export function isAllowedEndpoint(endpoint: string): boolean {
@@ -56,7 +58,9 @@ export async function forwardHook(options: ForwardHookOptions): Promise<HookRequ
 
   const now = options.now ?? (() => Date.now());
   const doFetch = options.fetchImpl ?? globalThis.fetch;
-  const timeoutMs = options.timeoutMs ?? PROXY_TIMEOUT_MS;
+  const defaultTimeout =
+    options.action === 'oneshot' ? PROXY_TIMEOUT_MS_ONESHOT : PROXY_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs ?? defaultTimeout;
   const requestId = `${now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const startedAt = now();
 

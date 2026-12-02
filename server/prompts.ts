@@ -13,7 +13,7 @@ import type { OutboundPayload } from '../src/shared/types';
 
 export const PROMPT_VERSION = 'hook-p1';
 
-export type HookAction = 'tension' | 'generate' | 'rewrite';
+export type HookAction = 'tension' | 'generate' | 'rewrite' | 'oneshot';
 
 export interface ChatMessage {
   role: 'system' | 'user';
@@ -42,15 +42,30 @@ const REWRITE_SYSTEM = `${COMMON_RULES}
 任务：只微调给定引子的措辞，让它更像刘看山说话；不得改变含义、不得增加原文没有的信息、不得超出 42 字。
 输出 JSON：{"rewrites":[{"text":"..."}]}`;
 
-const MAX_WINDOW_CHARS = 6000;
+/**
+ * 单次生成：张力点与三条草稿合并成一次调用，给知乎直答这类「一次 2–3s」的模型用。
+ * 直答对 system 角色不敏感、容易把材料里的提问当成真问题直接作答（R01），
+ * 所以这里只发一条 user 消息，并把「不要回答问题」放在最前面。
+ */
+const ONESHOT_PROMPT = [
+  '只输出JSON，不要回答任何问题，不要总结，不要markdown。',
+  '你是知乎长文阅读陪伴产品「看山伴读」的引子编辑，角色是刘看山：北方口音、略皮、不油腻。',
+  '读者刚读到下面这段窗口，用 suspense（悬念）/ counterintuitive（反直觉）/ unfinished（未完成）三种策略各写一条 6-42 字引子，',
+  '不剧透后文、不给出结论、不回答窗口里的问题，paragraph 填引子对应的段落号（从 1 开始，必须是窗口里真实存在的段）。',
+  '输出格式：{"hooks":[{"strategy":"suspense","text":"...","paragraph":1}]}',
+].join('\n');
 
-function windowText(payload: OutboundPayload): string {
+const MAX_WINDOW_CHARS = 6000;
+/** 单次生成对输入更敏感：窗口压到 3000 字，实测把整链从 ~3.5s 拉回 3s 内 */
+const MAX_ONESHOT_WINDOW_CHARS = 3000;
+
+function windowText(payload: OutboundPayload, limit = MAX_WINDOW_CHARS): string {
   let used = 0;
   const lines: string[] = [];
   for (const [index, paragraph] of payload.paragraphs.entries()) {
     const line = `[${index + 1}] ${paragraph}`;
-    // 窗口再长也只喂前 6000 字：够模型抓到后文，又不至于把整篇搬进 prompt
-    if (used + line.length > MAX_WINDOW_CHARS) break;
+    // 窗口再长也只喂前 limit 字：够模型抓到后文，又不至于把整篇搬进 prompt
+    if (used + line.length > limit) break;
     lines.push(line);
     used += line.length;
   }
@@ -59,13 +74,17 @@ function windowText(payload: OutboundPayload): string {
 
 /** 构造一次模型调用的 messages。只使用白名单四字段，不读任何本地中间量 */
 export function buildMessages(action: HookAction, payload: OutboundPayload): ChatMessage[] {
-  const system =
-    action === 'tension' ? TENSION_SYSTEM : action === 'generate' ? GENERATE_SYSTEM : REWRITE_SYSTEM;
+  const limit = action === 'oneshot' ? MAX_ONESHOT_WINDOW_CHARS : MAX_WINDOW_CHARS;
   const user = [
     `标题：${payload.title || '（无标题）'}`,
     '未读窗口：',
-    windowText(payload),
+    windowText(payload, limit),
   ].join('\n');
+  if (action === 'oneshot') {
+    return [{ role: 'user', content: `${ONESHOT_PROMPT}\n${user}` }];
+  }
+  const system =
+    action === 'tension' ? TENSION_SYSTEM : action === 'generate' ? GENERATE_SYSTEM : REWRITE_SYSTEM;
   return [
     { role: 'system', content: system },
     { role: 'user', content: user },
@@ -77,4 +96,5 @@ export const RESULT_KEY: Record<HookAction, string> = {
   tension: 'tension',
   generate: 'hooks',
   rewrite: 'rewrites',
+  oneshot: 'oneshot',
 };

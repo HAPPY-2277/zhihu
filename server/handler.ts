@@ -15,7 +15,7 @@ import { callLlm, LlmError, llmConfigFromEnv } from './llm.ts';
 
 export type { HookAction };
 
-const ACTIONS: readonly HookAction[] = ['tension', 'generate', 'rewrite'];
+const ACTIONS: readonly HookAction[] = ['tension', 'generate', 'rewrite', 'oneshot'];
 const STRATEGIES: readonly HookStrategy[] = ['suspense', 'counterintuitive', 'unfinished'];
 const MAX_DRAFTS = 3;
 const MAX_TENSION_ITEMS = 5;
@@ -45,6 +45,8 @@ export interface ServerLogLine {
   tokens?: number;
   model?: string;
   error?: string;
+  /** 上游 HTTP 状态码（仅错误时带，便于区分 429 与 5xx）；不落响应体 */
+  upstreamStatus?: number;
 }
 
 export interface HookHandlerDeps {
@@ -222,7 +224,36 @@ export function createHookHandler(deps: HookHandlerDeps): (request: Request) => 
 
     const messages: ChatMessage[] = buildMessages(body.action, body.payload);
     try {
-      const result = await callLlm(config, messages);
+      // 单次生成要给直答留出 2–3s 的实际耗时（实测 1.9–2.6s），其余动作仍按 2s 预算
+      const timeoutMs = body.action === 'oneshot' ? 3600 : undefined;
+      const result = await callLlm(config, messages, timeoutMs);
+      if (body.action === 'oneshot') {
+        const parsed = parseJson(result.content);
+        if (!isRecord(parsed)) {
+          report(502, { error: 'bad-json' });
+          return jsonResponse(502, { ok: false, error: 'bad-json' }, origin);
+        }
+        const drafts = sanitizeDrafts(parsed.hooks, body.payload.paragraphs.length);
+        if (drafts.length === 0) {
+          report(502, { error: 'empty-output' });
+          return jsonResponse(502, { ok: false, error: 'empty-output' }, origin);
+        }
+        report(200, {
+          ...(result.tokens !== undefined ? { tokens: result.tokens } : {}),
+          model: config.model,
+        });
+        return jsonResponse(
+          200,
+          {
+            ok: true,
+            data: { hooks: drafts },
+            model: config.model,
+            promptVersion: PROMPT_VERSION,
+            ...(result.tokens !== undefined ? { tokens: result.tokens } : {}),
+          },
+          origin,
+        );
+      }
       const data = parseModelOutput(body.action, result.content);
       if (data === undefined) {
         report(502, { error: 'bad-json' });
@@ -250,7 +281,9 @@ export function createHookHandler(deps: HookHandlerDeps): (request: Request) => 
     } catch (error) {
       const kind = error instanceof LlmError ? error.kind : 'upstream';
       const status = kind === 'timeout' ? 504 : 502;
-      report(status, { error: kind });
+      // 只带上游状态码，便于排查 429 / 5xx；响应体可能回显请求内容，不落日志
+      const upstreamStatus = error instanceof LlmError ? error.status : undefined;
+      report(status, upstreamStatus !== undefined ? { error: kind, upstreamStatus } : { error: kind });
       return jsonResponse(status, { ok: false, error: kind }, origin);
     }
   };

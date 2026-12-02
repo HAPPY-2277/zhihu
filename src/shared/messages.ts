@@ -39,8 +39,12 @@ export type GetStateResponse =
 
 export type DebugStateResponse = { ok: true; pet: PetState } | { ok: false; reason: 'no-pet' };
 
-/** 代理侧的三个动作，各自独立超时（plan §2.3 第 2/3/5 步） */
-export type HookRequestAction = 'tension' | 'generate' | 'rewrite';
+/**
+ * 代理侧的动作，各自独立超时（plan §2.3 第 2/3/5 步）。
+ * `oneshot` 是单次生成：把张力点与三条草稿合并到一次模型调用，
+ * 给「单次就要 2–3s」的知乎直答用（2026-12-02 接入，见 P3 留档修订）。
+ */
+export type HookRequestAction = 'tension' | 'generate' | 'rewrite' | 'oneshot';
 
 export interface HookRequest {
   type: typeof MSG_HOOK_REQUEST;
