@@ -6,7 +6,9 @@
 - 阶段分工：`docs/p1-division.md`
 - 协作纪律：`AGENTS.md`（改代码前先读 §3 阶段锁与 §4 构建约束）
 
-## 当前状态（2026-12-02 02:40）
+## 当前状态（2026-12-02 18:40）
+
+P5「稳定性与体验收口」已实现（留档 `docs/acceptance/P5.md`，证据 `docs/evidence/P5/`）：六类异常态各有明确提示与重试入口（解析失败 / 代理超时 / 模型额度 / 知乎额度 / 空数据 / WebGL 不可用）、popup 演示模式一总开关加四动作（强制触发 / 重置并灌种子 / 一键回放 / 强制降级，关闭后无残留）、三篇离线快照 + 本地 HTTPS 演练服务（断网全链路可演示）、足迹页「清空全部数据」两步确认（清空后字节数归零）、交付产物剔除调试日志（`content.js` 54KB < 150KB）、1366×768 与 125% 缩放的窄屏适配。
 
 P4「足迹宇宙」已实现（验收留档见 `docs/acceptance/P4.md`）：会话采集（可见停留 + 最大进度 + 分区）、`footprints:YYYY-MM-DD` 分 key 攒批落盘、14 天清理、日聚合与 7 日趋势（纯函数 + 单测）、React + Three.js 星系视图（分区 = 星系、帖子 = 星球、半径 ∝ 停留、亮度 ∝ 完读率、轨道 = 当日时间轴）、入场动画 1.2s、Raycaster 拾取、Canvas 2D 降级（WebGL 不可用自动切）、本地规则画像 + 三条洞察、`zhihu_search` 邻居区（经代理，失败有降级文案）、演示数据一键灌入（独立 `demo:footprints` key + UI 标注）。
 
@@ -28,7 +30,8 @@ P3「引子引擎」已收口（2026-12-02，3-3 / 3-7 / 3-4 / 3-5 因无真实�
 - 1-5、1-7 只有口头确认，无实测数据；
 - P0 的 0-1 报名截图仍待补（按用户指示不阻塞 P1）；
 - P3 回补项（等密钥 + A1）：3-3 真实 P95、3-7 真实 Schema 通过率、3-4/3-5 人工盲评；T3-2 部署（A2）。
-- R06：fake 代理草稿的「演示模式」标注要在正式演示前补上。
+- R06：模板 / 保底产出已在气泡上加「［演示］」前缀，演示模式在 popup 有独立标识（P5 已收口）。
+- P5：4-3（六态切换人工录帧）与 4-7（部署后复跑 `/neighbors`）仍待人工/部署；登录态回答页覆盖与 P3 密钥项同源，见 `docs/acceptance/P5.md` §4。
 - P4：4-3 帧率需人工用 DevTools Performance 复核（机器侧 2s 平均 144fps、longtask 0）；4-7 的正式链路需部署代理并配 `ZHIHU_ACCESS_SECRET`（本轮用本地 HTTPS 演练服务 + 真实 `zhihu-cli` 搜索结果验证 UI，5 条真实结果）。
 
 ## 命令
@@ -43,7 +46,12 @@ npm run seed:footprints# 载入 dist、灌演示足迹并打开 ?demo=1 的足�
 npm run typecheck      # tsc --noEmit
 npm test               # 纯函数层单测（离线，无需密钥）
 npm run test:coverage  # 单测 + 覆盖率门禁（reader / selectors / pet / 足迹聚合）
+node scripts/serve-offline.mjs  # 离线快照演练服务（https://127.0.0.1:8443，断网可用）
 ```
+
+离线快照演示（断网、不依赖知乎线上页面）：`node scripts/serve-offline.mjs` 起本地服务，Chrome 加
+`--host-resolver-rules="MAP www.zhihu.com 127.0.0.1:8443, MAP zhuanlan.zhihu.com 127.0.0.1:8443" --ignore-certificate-errors`，
+打开 `https://www.zhihu.com/question/400000001/answer/111111111`。细节见 `samples/offline/README.md`。
 
 加载扩展：Chrome → `chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `dist/`。Chrome 158 起命令行 `--load-extension` 已移除，自动化实测用 CDP `Extensions.loadUnpacked`（见 `docs/evidence/P1/A/README.md`）。
 
@@ -79,6 +87,8 @@ src/content/selectors.ts       白名单、正文/标题/范围选择器（唯�
 src/content/reader.ts          正文切段、进度、阅读速率、降级
 src/content/pet/               六态状态机 machine、GIF 双帧 gif、气泡 bubble、拖拽 drag、样式
 src/content/notice.ts          首次使用告知卡（§0.7 三项内容 + 不再显示 / 停用）
+src/content/anomaly.ts         异常态提示卡（解析失败 / 超时 / 额度 / 空数据，带重试入口）
+src/shared/log.ts              调试日志开关（构建时注入 false，交付产物不留 console.debug）
 src/content/settings.ts        settings 读写（告知卡已读、桌宠开关、代理地址、匿名 sessionId）
 src/content/intent.ts          离开意图六信号评分（纯函数）
 src/content/intent-dom.ts      六信号 DOM 适配（事件归一化）
@@ -110,7 +120,9 @@ src/dashboard/scene/scene2d.ts Canvas 2D 降级渲染（同一套布局）
 src/dashboard/neighbors.ts     邻居区客户端（background 转发，失败给结构化原因）
 server/neighbors.ts            邻居接口（知乎搜索，密钥只在环境变量，日志不含 Query）
 scripts/seed-footprints.mjs    一键演示：载入扩展 → 灌演示数据 → 打开 ?demo=1
-src/popup/                     调试面板（title/总字数/进度/速率/段落数/桌宠状态 + 六态点按 + 足迹入口）
+src/popup/                     调试面板（快照 + 六态点按 + 演示模式四开关 + 足迹入口）
+samples/offline/               三篇离线快照 HTML（回答页 + 两篇专栏），断网演示用
+scripts/serve-offline.mjs      离线快照本地 HTTPS 服务（host 解析映射，白名单不放宽）
 tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线 / 限流 / 缓存 / 会话采集单测
 tests/background/              代理转发与邻居转发单测（请求体四键、超时、日志无正文）
 tests/server/                  代理 handler 与邻居接口单测（错误码、映射、降级）

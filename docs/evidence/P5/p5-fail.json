@@ -1,0 +1,57 @@
+{
+  "scenario": "fail",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:16:11.246Z",
+  "parse": {
+    "card": "parse"
+  },
+  "settingsAfterSet": "{\"demoMode\":true,\"noticeAcked\":true,\"petEnabled\":true,\"proxyEndpoint\":\"https://127.0.0.1:8443/hang\",\"schemaVersion\":\"0.1\"}",
+  "relayReset": "{\"ok\":true,\"detail\":\"限流计数与演示状态已重置\"}",
+  "relayTrigger": "{\"ok\":true,\"detail\":\"已强制触发一次引子\"}",
+  "afterTrigger1s": {
+    "bubble": "我在这儿，你慢慢看",
+    "source": "",
+    "degrade": "",
+    "progress": "0.412",
+    "skip": "",
+    "err": null,
+    "run": "run-llm:https://127.0.0.1:8443/hang",
+    "provider": "llm:https://127.0.0.1:8443/hang"
+  },
+  "timeout": {
+    "card": "timeout",
+    "article": {
+      "bubble": null,
+      "source": "template",
+      "degrade": "timeout",
+      "progress": "0.412",
+      "skip": "",
+      "err": null,
+      "run": "done",
+      "provider": "llm:https://127.0.0.1:8443/hang"
+    },
+    "note": "关闭演示模式后，上述开关立即失效并清掉页面里的演示状态。"
+  },
+  "quota": {
+    "card": "quota",
+    "article": {
+      "bubble": "［演示］还剩六成没看，后头还有段转折没摊开。",
+      "source": "template",
+      "degrade": "quota",
+      "progress": "0.412",
+      "skip": "",
+      "err": null,
+      "run": "done",
+      "provider": "llm:https://127.0.0.1:8443/quota"
+    }
+  },
+  "neighborQuota": {
+    "degrade": "邻居区暂时空着知乎搜索的额度用完了（今天先到这儿），明天恢复；这一块不影响上面已经画出来的足迹。重试",
+    "retry": true,
+    "bytes": 8191
+  },
+  "neighborEmpty": {
+    "degrade": "邻居区暂时空着这篇标题没搜到相关的知乎内容。重试"
+  },
+  "final": "https://www.zhihu.com/question/400000001/answer/111111111"
+}

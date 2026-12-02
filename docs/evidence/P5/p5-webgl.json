@@ -1,0 +1,7 @@
+{
+  "scenario": "webgl",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:16:59.428Z",
+  "webgl": "{\"badge\":\"Canvas 2D 降级\",\"demoBadge\":true,\"stars\":4,\"readyAt\":3038.7999999523163,\"toggleLabel\":\"仅 2D\"}",
+  "final": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/dashboard/index.html?demo=1"
+}

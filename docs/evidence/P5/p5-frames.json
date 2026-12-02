@@ -1,0 +1,16 @@
+{
+  "scenario": "frames",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:52:08.865Z",
+  "frames": {
+    "samples": 1532,
+    "longTasks": 0,
+    "longMax": 0,
+    "longList": [],
+    "frameP50": 7,
+    "frameP95": 7,
+    "frameMax": 7,
+    "over20ms": 0
+  },
+  "final": "https://www.zhihu.com/question/400000001/answer/111111111"
+}

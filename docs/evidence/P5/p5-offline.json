@@ -1,0 +1,14 @@
+{
+  "scenario": "offline",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:18:26.777Z",
+  "preState": "{\"href\":\"https://zhuanlan.zhihu.com/p/700000001\",\"title\":\"大模型推理成本是怎么降下来的 - 知乎专栏\",\"bodyLen\":1070,\"host\":true}",
+  "offline": {
+    "trigger": "{\"ok\":true,\"detail\":\"已强制触发一次引子\"}",
+    "article": "{\"bubble\":\"［演示］还剩六成没看，后头那段把前头的话拧了个弯。\",\"source\":\"template\",\"degrade\":\"\",\"progress\":\"0.394\"}",
+    "online": false,
+    "footprints": "[\"footprints:2026-12-02\"]"
+  },
+  "offlineDash": "{\"stars\":1,\"empty\":false,\"renderer\":\"WebGL 3D\"}",
+  "final": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/dashboard/index.html"
+}

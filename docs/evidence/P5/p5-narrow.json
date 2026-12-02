@@ -1,0 +1,68 @@
+{
+  "scenario": "narrow",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:19:11.829Z",
+  "viewports": [
+    {
+      "name": "1366x768",
+      "metrics": {
+        "viewport": {
+          "w": 1366,
+          "h": 768
+        },
+        "pet": {
+          "x": 1223,
+          "y": 568,
+          "w": 104,
+          "h": 104
+        },
+        "bubble": {
+          "x": 1107,
+          "y": 510,
+          "w": 220,
+          "h": 52
+        },
+        "bubbleOverflow": false,
+        "article": {
+          "x": 331,
+          "y": -159,
+          "w": 690,
+          "h": 986
+        },
+        "petArticleOverlapPx2": 0,
+        "scrollbarSafe": true
+      }
+    },
+    {
+      "name": "1366x768-125",
+      "metrics": {
+        "viewport": {
+          "w": 1094,
+          "h": 614
+        },
+        "pet": {
+          "x": 950,
+          "y": 414,
+          "w": 104,
+          "h": 104
+        },
+        "bubble": {
+          "x": 834,
+          "y": 356,
+          "w": 220,
+          "h": 52
+        },
+        "bubbleOverflow": false,
+        "article": {
+          "x": 194,
+          "y": -245,
+          "w": 690,
+          "h": 986
+        },
+        "petArticleOverlapPx2": 0,
+        "scrollbarSafe": true
+      }
+    }
+  ],
+  "final": "https://www.zhihu.com/question/400000001/answer/111111111"
+}

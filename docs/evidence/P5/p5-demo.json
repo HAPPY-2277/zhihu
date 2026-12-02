@@ -1,0 +1,87 @@
+{
+  "scenario": "demo",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:52:37.971Z",
+  "steps": [
+    {
+      "step": "demo-off-baseline",
+      "disabled": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "step": "demo-off-relay",
+      "response": "{\"ok\":false,\"reason\":\"demo-off\"}"
+    },
+    {
+      "step": "demo-on",
+      "disabled": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "badge": true
+    },
+    {
+      "step": "trigger",
+      "note": "已强制触发一次引子",
+      "article": {
+        "bubble": "［演示］还剩六成，后头有个转折，你先别急着走。",
+        "failure": null,
+        "source": "template",
+        "degrade": "",
+        "blocked": ""
+      }
+    },
+    {
+      "step": "replay",
+      "note": "回放上一条引子",
+      "article": {
+        "bubble": "［演示］还剩六成，后头有个转折，你先别急着走。",
+        "failure": null,
+        "source": "template",
+        "degrade": "",
+        "blocked": ""
+      }
+    },
+    {
+      "step": "degrade",
+      "note": "本次生成走模板降级",
+      "article": {
+        "bubble": "［演示］还剩六成没看，后头还有段转折没摊开。",
+        "failure": "quota",
+        "source": "template",
+        "degrade": "quota",
+        "blocked": ""
+      }
+    },
+    {
+      "step": "seed",
+      "note": "已灌入 7 天演示足迹，并重置本页限流计数；真实足迹未改动。",
+      "demoKey": 7
+    },
+    {
+      "step": "demo-off",
+      "disabled": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "article": {
+        "bubble": null,
+        "failure": null,
+        "source": "",
+        "degrade": "",
+        "blocked": ""
+      },
+      "badge": false
+    }
+  ],
+  "progressAfterScroll": "0.412",
+  "final": "https://www.zhihu.com/question/400000001/answer/111111111"
+}

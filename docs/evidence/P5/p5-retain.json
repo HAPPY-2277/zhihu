@@ -1,0 +1,16 @@
+{
+  "scenario": "retain",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:17:18.149Z",
+  "seeded": "{\"oldKey\":\"footprints:2026-11-17\",\"todayKey\":\"footprints:2026-12-02\",\"oldCache\":\"hookCache:abcdefabcdefabcd:3\",\"keys\":[\"demo:footprints\",\"footprints:2026-11-17\",\"footprints:2026-12-02\",\"hookCache:4352afd59d775970:4\",\"hookCache:abcdefabcdefabcd:3\",\"hookLimits\",\"sessionId\",\"settings\"],\"bytes\":8216}",
+  "afterPrune": "{\"keys\":[\"demo:footprints\",\"footprints:2026-12-02\",\"hookCache:4352afd59d775970:4\",\"hookLimits\",\"sessionId\",\"settings\"],\"bytes\":7950}",
+  "beforeClear": 7950,
+  "armed": "{\"label\":\"确认清空\",\"tone\":\"btn btn-danger\"}",
+  "afterClear": {
+    "bytes": 0,
+    "empty": true,
+    "stars": 0,
+    "toast": "已清空 6 个 key，剩余占用 0 字节。"
+  },
+  "final": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/dashboard/index.html"
+}

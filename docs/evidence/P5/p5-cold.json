@@ -1,0 +1,32 @@
+{
+  "scenario": "cold",
+  "extId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "at": "2026-12-02T10:52:32.701Z",
+  "runs": [
+    {
+      "mountedAt": 54.6,
+      "pet": true,
+      "bubble": "我在这儿，你慢慢看",
+      "progress": "0.000",
+      "eligible": "true",
+      "gif": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/assets/liukanshan/%E6%89%93%E6%8B%9B%E5%91%BC_4%E7%A7%92_320x320_20fps_%E9%80%8F%E6%98%8E.gif"
+    },
+    {
+      "mountedAt": 51.8,
+      "pet": true,
+      "bubble": "我在这儿，你慢慢看",
+      "progress": "0.000",
+      "eligible": "true",
+      "gif": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/assets/liukanshan/%E6%89%93%E6%8B%9B%E5%91%BC_4%E7%A7%92_320x320_20fps_%E9%80%8F%E6%98%8E.gif"
+    },
+    {
+      "mountedAt": 52.7,
+      "pet": true,
+      "bubble": "我在这儿，你慢慢看",
+      "progress": "0.000",
+      "eligible": "true",
+      "gif": "chrome-extension://fhhnhgkdfoboddnkjeoonhajighihggi/assets/liukanshan/%E6%89%93%E6%8B%9B%E5%91%BC_4%E7%A7%92_320x320_20fps_%E9%80%8F%E6%98%8E.gif"
+    }
+  ],
+  "final": "https://www.zhihu.com/question/400000001/answer/111111111"
+}
