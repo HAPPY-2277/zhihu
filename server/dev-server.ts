@@ -1,7 +1,7 @@
 /**
  * 本地 HTTPS 演练代理（3-8 / 3-11 的演练入口；不是部署产物）。
  *
- * 三种模式，全部只在本机跑：
+ * 四种模式，全部只在本机跑：
  * - fake：不联网、不调模型，按请求里的段落数返回三条草稿。用于验证扩展能走通
  *   「https 端点 → background 转发 → 代理 provider → 气泡」整条路，并演练 3-11 的日志纪律。
  *   演示模式之外 MUST 在留档里注明这是本地假上游，不是实时能力（R06）。
@@ -9,12 +9,16 @@
  * - hang：不回包，演练超时（客户端 2.5s 后走模板）。
  * - real：交给 server/handler.ts（需要 LLM_API_KEY / LLM_MODEL）。
  *
+ * 同时代理 `GET /neighbors`：与部署版共用 server/neighbors.ts，需要 ZHIHU_ACCESS_SECRET。
+ * 这样「dashboard 选中星球 → /neighbors → 知乎搜索」整条真链路可以只在本机复现。
+ *
  * 为什么能直接跑 .ts：Node 22.18+ 默认开启类型剥离，import 时显式写 .ts 即可。
  * 证书用自签（脚本与命令见 server/README.md），Chrome 侧演练时加 --ignore-certificate-errors。
  */
 import { createServer } from 'node:https';
 import { readFileSync } from 'node:fs';
 import { createHookHandler } from './handler.ts';
+import { createNeighborsHandler } from './neighbors.ts';
 
 const PORT = Number(process.env.PORT ?? 8443);
 const MODE = process.env.PROXY_MODE ?? (process.env.LLM_API_KEY ? 'real' : 'fake');
@@ -23,7 +27,7 @@ const CRT_PATH = process.env.CERT_CRT ?? 'tmp/certs/dev-cert.pem';
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'content-type',
   'access-control-max-age': '86400',
 };
@@ -37,6 +41,11 @@ if (MODE !== 'real' && MODE !== 'fake' && MODE !== '503' && MODE !== 'hang') {
 const realHandler = createHookHandler({
   env: process.env,
   log: (line) => console.log(JSON.stringify(line)),
+});
+
+const neighborsHandler = createNeighborsHandler({
+  env: process.env,
+  log: (line) => console.log(JSON.stringify({ drill: MODE, ...line })),
 });
 
 function fakeDrafts(body: string): unknown {
@@ -82,6 +91,20 @@ const server = createServer(
     if (method === 'OPTIONS') {
       res.writeHead(204, CORS);
       res.end();
+      return;
+    }
+    // /neighbors 是 GET；交给与部署版同一个 handler，避免本地演练和生产行为分叉
+    if (path === '/neighbors') {
+      if (method !== 'GET') {
+        send(405, { ok: false, error: 'method-not-allowed' });
+        return;
+      }
+      const request = new Request(`https://localhost:${PORT}${req.url ?? '/'}`, { method: 'GET' });
+      void neighborsHandler(request).then(async (response) => {
+        const text = await response.text();
+        res.writeHead(response.status, { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(text);
+      });
       return;
     }
     if (path !== '/hook') {

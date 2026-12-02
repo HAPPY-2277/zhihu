@@ -1,0 +1,35 @@
+{
+  "profile": "D:\\zhihu\\tmp\\p4-data-1796150483849",
+  "extensionId": "fhhnhgkdfoboddnkjeoonhajighihggi",
+  "before": {
+    "keys": [
+      "footprints:2026-12-02",
+      "sessionId",
+      "settings"
+    ],
+    "settings": {
+      "demoMode": false,
+      "noticeAcked": true,
+      "petEnabled": true,
+      "proxyEndpoint": "https://127.0.0.1:8443",
+      "schemaVersion": "0.1"
+    }
+  },
+  "stars": 3,
+  "pick": {
+    "id": "5bc8c0fc35182242",
+    "title": "【心理学考研】梧桐学长带你走进心理学的世界"
+  },
+  "neighborTitle": "【心理学考研】梧桐学长带你走进心理学的世界",
+  "neighborCount": 5,
+  "neighbors": [
+    "【心理学考研】梧桐学长带你走进心理学的世界 - 知乎 桐学 · 23 赞同 · 2 评论",
+    "【心理学考研】心理学与生活知识点梳理——心理资源与心理过程(认知过程)——梧桐学长 - 知乎 桐学 · 25 赞同 · 0 评论",
+    "简快梧桐学长的平凡梦想——让心理学考研不再是难事 - 知乎 桐学 · 123 赞同 · 29 评论",
+    "【梧桐学长】人类无法抗拒的十大心理学效应-2021心理学考研-坚持你的路 - 知乎 桐学 · 13 赞同 · 0 评论",
+    "2023/24湖南师范大学心理学考研情况——信息干货文(学硕专硕、心健不断更新)-梧桐学长著 - 知乎 桐学 · 334 赞同 · 561 评论"
+  ],
+  "degrade": "",
+  "shot": "p4-neighbors-real.png",
+  "errors": []
+}
