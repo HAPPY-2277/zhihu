@@ -102,7 +102,7 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/shared/leave-target.ts` | 这次点击算不算离开：协议 / 同页 / 下载 / newTab 的纯判定 | R01、可单测 |
 | `src/shared/teaser.ts` | 小窗原句抽取：逐字、12–48 字、避开结论句与末两段 | R01 |
 | `src/background/guard.ts` | 守护开窗：查重、定位、`chrome.windows.create`；窗口 id 存 session | E11 |
-| `src/guard/` | 守护小窗页（400×348，返回文章 / 忍痛离开 / 20s 自动收起） | R02、§0.7 |
+| `src/guard/` | 守护小窗页（520×400、屏幕居中、知乎 modal 风格；返回文章 / 忍痛离开 / 20s 自动收起） | R02、§0.7 |
 | `tests/shared/teaser.test.ts`、`tests/content/leave-*.test.ts` | 原句抽取、限流判定、离开检测的单测 | 覆盖率门禁 |
 | `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理转发客户端、`guard.ts` 守护开窗 | E10–E11 |
 | `src/shared/schema.ts` | 引子 JSON Schema + 版本号 | E08 |

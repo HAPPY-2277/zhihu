@@ -5,12 +5,13 @@
  * 「有没有已经开着的守护窗」是唯一需要记的东西，按 E11 放在 storage.session 而非内存：
  * service worker 随时可能被回收，内存里的 id 一丢就会叠第二扇窗。
  */
-import type { GuardOpenRequest, GuardOpenResponse } from '../shared/messages';
+import type { GuardOpenRequest, GuardOpenResponse, ScreenHint } from '../shared/messages';
 
 const GUARD_PAGE = 'guard/index.html';
-const GUARD_WIDTH = 400;
-const GUARD_HEIGHT = 348;
-/** 离文章窗口顶部 72px：不压住标题栏，也不落到底部输入区 */
+/** 比一版更大：知乎 modal 的常见尺寸（520 宽），屏幕中间一眼能看见 */
+const GUARD_WIDTH = 520;
+const GUARD_HEIGHT = 400;
+/** 拿不到屏幕信息时退回「贴文章窗口」：横向居中、离顶 72px */
 const GUARD_TOP_OFFSET = 72;
 const OPEN_KEY = 'guardOpenWindow';
 
@@ -56,6 +57,28 @@ async function forget(windowId: number): Promise<void> {
   }
 }
 
+/** 屏幕提示只认有限的正数，别的当没给 */
+export function readScreenHint(raw: unknown): ScreenHint | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const hint = raw as { left?: unknown; top?: unknown; width?: unknown; height?: unknown };
+  const nums = [hint.left, hint.top, hint.width, hint.height];
+  if (!nums.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
+  const left = hint.left as number;
+  const top = hint.top as number;
+  const width = hint.width as number;
+  const height = hint.height as number;
+  if (width <= 0 || height <= 0 || width > 20000 || height > 20000) return null;
+  return { left, top, width, height };
+}
+
+/** 屏幕工作区正中；夹在可用区域内，避免负坐标把窗顶出屏幕 */
+export function centerOnScreen(hint: ScreenHint, width: number, height: number): { left: number; top: number } {
+  return {
+    left: Math.max(hint.left, Math.round(hint.left + (hint.width - width) / 2)),
+    top: Math.max(hint.top, Math.round(hint.top + (hint.height - height) / 2)),
+  };
+}
+
 /** 窗口跟着文章窗口走：横向居中、靠上，读者一眼能看见又不挡正文中段 */
 function placeOver(target: chrome.windows.Window | null): { left?: number; top?: number } {
   if (!target || typeof target.left !== 'number' || typeof target.top !== 'number' || typeof target.width !== 'number') {
@@ -81,7 +104,7 @@ function safeTargetUrl(raw: unknown): string {
 
 export async function openGuardWindow(
   tab: chrome.tabs.Tab | undefined,
-  request: Pick<GuardOpenRequest, 'teaser' | 'title' | 'target'>,
+  request: Pick<GuardOpenRequest, 'teaser' | 'title' | 'target' | 'screen'>,
 ): Promise<GuardOpenResponse> {
   const tabId = tab?.id;
   const windowId = tab?.windowId;
@@ -113,19 +136,38 @@ export async function openGuardWindow(
   const go = safeTargetUrl(request.target?.url);
   const goQuery = go ? `&go=${encodeURIComponent(go)}&newTab=${request.target?.newTab === true ? 1 : 0}` : '';
 
+  // 位置：优先屏幕正中（读者一眼能看见），拿不到屏幕信息才退回贴文章窗口
+  const hint = readScreenHint(request.screen);
+  const position = hint
+    ? centerOnScreen(hint, GUARD_WIDTH, GUARD_HEIGHT)
+    : placeOver(target);
+
   const url =
     `${guardPageUrl()}?tab=${tabId}&win=${windowId}` +
     `&teaser=${encodeURIComponent(teaser)}&title=${encodeURIComponent(title)}${goQuery}`;
 
   try {
-    const created = await chrome.windows.create({
-      url,
-      type: 'popup',
-      width: GUARD_WIDTH,
-      height: GUARD_HEIGHT,
-      focused: true,
-      ...placeOver(target),
-    });
+    let created: chrome.windows.Window | undefined;
+    try {
+      created = await chrome.windows.create({
+        url,
+        type: 'popup',
+        width: GUARD_WIDTH,
+        height: GUARD_HEIGHT,
+        focused: true,
+        ...position,
+      });
+    } catch (error) {
+      // Chrome 要求窗口至少 50% 落在可见屏幕内；坐标算歪时宁可退回默认落点，也别把窗丢掉
+      console.warn('[zhpet-guard] 指定位置建窗失败，退回默认位置', error instanceof Error ? error.message : String(error));
+      created = await chrome.windows.create({
+        url,
+        type: 'popup',
+        width: GUARD_WIDTH,
+        height: GUARD_HEIGHT,
+        focused: true,
+      });
+    }
     if (typeof created?.id !== 'number') {
       console.warn('[zhpet-guard] windows.create 没有返回窗口 id');
       return { ok: false, reason: 'create-failed' };

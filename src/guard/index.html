@@ -7,27 +7,29 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="card" role="dialog" aria-label="离开确认">
-      <header class="head">
-        <img id="pet" class="pet" alt="刘看山" />
-        <div class="say">
-          <p class="eyebrow">看山伴读 · 离开守护</p>
-          <h1>确定要离开吗？</h1>
-          <p id="source" class="source">这篇文章</p>
-        </div>
+    <!-- 版式对齐知乎 modal：头部标题 + 关闭、正文、底部右对齐按钮 -->
+    <main class="zm" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="zm-title">
+      <header class="zm-head">
+        <h1 id="zm-title">确定要离开吗？</h1>
+        <button id="close" class="zm-close" type="button" aria-label="关闭，留在文章页">×</button>
       </header>
 
-      <figure class="quote">
-        <figcaption>后面这句你还没读到</figcaption>
-        <blockquote id="teaser">…</blockquote>
-      </figure>
+      <section class="zm-body">
+        <img id="pet" class="zm-pet" alt="" />
+        <div class="zm-main">
+          <p id="source" class="zm-source">这篇文章</p>
+          <p class="zm-label">后面这句你还没读到</p>
+          <blockquote id="teaser" class="zm-quote">…</blockquote>
+        </div>
+      </section>
 
-      <div class="actions">
-        <button id="back" class="primary" type="button">返回文章</button>
-        <button id="leave" class="ghost" type="button">忍痛离开</button>
-      </div>
-
-      <p id="countdown" class="countdown">窗口 20 秒后自动收起</p>
+      <footer class="zm-foot">
+        <span id="countdown" class="zm-countdown">20 秒后自动收起</span>
+        <div class="zm-actions">
+          <button id="leave" class="zm-btn zm-btn-ghost" type="button">忍痛离开</button>
+          <button id="back" class="zm-btn zm-btn-primary" type="button">返回文章</button>
+        </div>
+      </footer>
     </main>
 
     <script type="module" src="./main.ts"></script>

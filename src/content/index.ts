@@ -34,6 +34,7 @@ import {
   type GetStateResponse,
   type GuardOpenRequest,
   type GuardOpenResponse,
+  type ScreenHint,
 } from '../shared/messages';
 import type { LeaveTarget } from '../shared/leave-target';
 import type { AnomalyKind, HookSource, PetPosition, ReaderHandle } from '../shared/types';
@@ -223,6 +224,21 @@ function noteGuard(instance: PageInstance, reason: string): void {
   if (instance.host) instance.host.element.dataset.guardReason = reason;
 }
 
+/**
+ * 读者这块屏幕的可用区域。小窗要落在屏幕正中，而 background 看不到屏幕尺寸，
+ * 只有页面里能读到；availLeft/availTop 是 Chrome 的实现扩展，读不到就退回 0。
+ */
+function screenHint(): ScreenHint {
+  const screen = window.screen;
+  const withOffset = screen as Screen & { availLeft?: number; availTop?: number };
+  return {
+    left: withOffset.availLeft ?? 0,
+    top: withOffset.availTop ?? 0,
+    width: screen.availWidth,
+    height: screen.availHeight,
+  };
+}
+
 type GuardAttempt =
   | { ok: true }
   /** busy：已经有一扇窗在问，读者正在被问 */
@@ -264,6 +280,7 @@ async function openGuard(
       teaser: teaser.text,
       title: snapshot.title,
       ...(target ? { target } : {}),
+      screen: screenHint(),
     } satisfies GuardOpenRequest);
     response = isGuardOpenResponse(raw) ? raw : null;
   } catch {

@@ -10,7 +10,7 @@ import {
 } from '../shared/messages';
 import type { LeaveTarget } from '../shared/leave-target';
 import type { OutboundPayload } from '../shared/types';
-import { openGuardWindow, watchGuardWindows } from './guard';
+import { openGuardWindow, readScreenHint, watchGuardWindows } from './guard';
 import { forwardHook, type ProxyLogLine } from './proxy';
 
 // 只做粗筛，精确白名单由 content 侧判定（selectors.ts 的 shouldInject）。
@@ -45,6 +45,7 @@ interface IncomingMessage {
   teaser?: unknown;
   title?: unknown;
   target?: unknown;
+  screen?: unknown;
   endpoint?: unknown;
   action?: unknown;
   payload?: unknown;
@@ -70,10 +71,12 @@ chrome.runtime.onMessage.addListener(
     // 离开守护：content 判定完才发过来，这里只开窗；sender.tab 由 content 侧带上来
     if (request?.type === MSG_GUARD_OPEN) {
       const target = isLeaveTarget(request.target) ? request.target : undefined;
+      const screen = readScreenHint(request.screen);
       void openGuardWindow(sender.tab, {
         teaser: typeof request.teaser === 'string' ? request.teaser : '',
         title: typeof request.title === 'string' ? request.title : '',
         ...(target ? { target } : {}),
+        ...(screen ? { screen } : {}),
       }).then(sendResponse);
       return true;
     }

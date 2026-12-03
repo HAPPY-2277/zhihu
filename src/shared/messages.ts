@@ -93,6 +93,14 @@ export type HookRequestResponse =
  * 离开守护开窗请求。只带「一句原文 + 标题」：正文段落不出站，
  * 小窗是扩展自己的页面，也不需要更多上下文（§0.7）。
  */
+/** 读者当前屏幕的可用区域（工作区，不含任务栏）：小窗要落在屏幕正中 */
+export interface ScreenHint {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export interface GuardOpenRequest {
   type: typeof MSG_GUARD_OPEN;
   /** 原文里逐字取的一句，MUST NOT 由模型改写（R01） */
@@ -104,6 +112,8 @@ export interface GuardOpenRequest {
    * 跳转先按住，小窗里点「忍痛离开」才放行；缺省表示这次不是链接触发的守护。
    */
   target?: LeaveTarget;
+  /** content 侧读到的屏幕工作区；缺省时后台退回「按文章窗口居中」 */
+  screen?: ScreenHint;
 }
 
 export type GuardOpenResponse =

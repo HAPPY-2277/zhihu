@@ -78,7 +78,7 @@ content（blur / visibilitychange，0.9s 判定）
 | 覆盖率 | `npm run test:coverage` | 总行 98.31%、分支 87.23%；`teaser.ts` 100% 行、`leave-guard.ts` 100%、`leave-watch.ts` 100% 行 |
 | 构建 | `npm run build` | 成功；`dist/content.js` 见下，上限 150 KB；新增 `dist/guard/index.html` + 4.0 KB 资源 |
 | 真窗口开窗 | `Extensions.loadUnpacked` + SW 内 `chrome.windows.create` | 返回 `{width:400, height:348, focused:true}`，内容区实测 382×301 |
-| 真窗口渲染 | 同上，进守护页读数 + 截图 `docs/evidence/leave-guard/guard-window-382x301.png` | GIF 已加载（`naturalWidth>0`）、标题/原句/两个按钮齐全、`scrollHeight == innerHeight`（无溢出） |
+| 真窗口渲染 | 同上，进守护页读数 + 截图 `docs/evidence/leave-guard/guard-window-520x400.png` | GIF 已加载（`naturalWidth>0`）、标题/原句/两个按钮齐全、`scrollHeight == innerHeight`（无溢出） |
 | 返回文章 | 点 `#back`（tab 用不存在的 999 走 catch 分支） | 窗口被关掉，无残留 target |
 | 忍痛离开 | 点 `#leave` | 窗口被关掉，无残留 target |
 | 三行原句版式 | 58 字原句（超过正常上限 48 字，属压力用例），截图 `docs/evidence/leave-guard/guard-window-long-teaser.png` | 内容区 382×301 下三行完整、倒计时不被裁 |
@@ -200,3 +200,51 @@ dist/guard/index.html 1.28 kB、guard JS 1.96 kB (gzip 1.11 kB)、guard CSS 2.23
 原因取值：`shown / off / busy / hook / no-reader / gave-up / capped / cooling / progress / no-teaser / send-failed / create-failed`。
 
 **验证**：`npm run typecheck` 0 error；`npm test` 19 文件 242 例；`npm run build` 成功（`content.js` 46.31 kB / gzip 17.94）；真扩展「确认后跳转」三场景回归通过；**真机知乎页切标签页可正常弹出（用户确认）**。
+
+## 9. 第四版：版式改为知乎弹窗风格、居中并放大（2026-12-03 22:00）
+
+**需求**：弹窗做成和知乎弹窗一致的风格；初始位置在屏幕正中；窗口大一点、显眼一点。
+
+### 9.1 视觉
+
+| 项 | 之前（暖色卡） | 现在（知乎 modal） |
+|---|---|---|
+| 底色 | 米黄渐变 `#fff8ef → #ffeedd` | 纯白 `#fff` |
+| 字体 | 幼圆 / 圆体 | 知乎同款系统栈（`-apple-system` / `PingFang SC` / `微软雅黑`） |
+| 结构 | 图标 + 标题 + 虚线引用框 + 并排按钮 | 头部标题 + 右上 ×｜正文（图标 + 灰底引用块）｜底部左倒计时 + 右按钮，头脚各一条 1px `#ebebeb` 分隔线 |
+| 主按钮 | 橙色渐变 + 底部投影 | 知乎蓝 `#056de8`，hover `#0456b8`，3px 圆角 |
+| 次按钮 | 描边幽灵按钮 | 白底 1px `#d3d3d3`（知乎次级按钮） |
+| 引用块 | 虚线描边 + 米白 | `#f6f6f6` 灰底、4px 圆角，与知乎正文引用段一致 |
+| 关闭 | 无 | 右上 `×`（等同「返回文章」） |
+
+尺寸：**400×348 → 520×400**（可视面积约 1.6 倍），落点：屏幕工作区正中。
+
+### 9.2 居中怎么算
+
+background 看不到屏幕尺寸，所以由 content 把 `window.screen` 的可用区域带上去：
+
+```
+content: screenHint() = { left: availLeft, top: availTop, width: availWidth, height: availHeight }
+  → background: centerOnScreen(hint, 520, 400) = { left: hint.left + (w-520)/2, top: hint.top + (h-400)/2 }
+```
+
+- `availLeft/availTop` 是 Chrome 的实现扩展（副屏可能为负），读不到退回 0；`availWidth/availHeight` 用的是工作区，会避开任务栏。
+- 没有屏幕提示时退回「贴文章窗口横向居中、离顶 72px」。
+- 兜底：Chrome 要求窗口至少 50% 落在可见屏幕内，坐标算歪时 `windows.create` 会直接抛错。现在捕获后**退回默认落点重建**，不会因为「想居中」把窗丢掉（实测触发了这条：`Invalid value for bounds`）。
+
+### 9.3 细节
+
+- 引号：原句本身已带 `「」`/`“”` 时不再套一层，避免 `「…。」」` 这种双层括号。
+- 焦点：开窗不再聚焦主按钮（蓝底上压一圈焦点环很扎眼），改为聚焦整张卡片；回车 / Esc 仍由 window 监听处理。
+- 关闭 `×` = 返回文章：关窗即留在原文，同时给 content 回执让桌宠挥手。
+
+### 9.4 验证
+
+| 项 | 方法 | 结果 |
+|---|---|---|
+| 真窗口尺寸/位置 | `Extensions.loadUnpacked` + SW 内 `chrome.windows.create({width:520,height:400,left:100,top:80})` | 回读 `left:100, top:80, width:520, height:400`（位置参数被采纳，内容区 502×353） |
+| 居中算式 | 单测 `tests/background/guard-center.test.ts` | 1920×1040 → `(700,320)`；负坐标副屏 → `(-1220,320)`；窗口比屏宽 → 贴左上 |
+| 屏幕提示校验 | 同上 | 缺字段 / 非数字 / 非对象 / 宽高非正 / 超 20000 一律不认 |
+| 版式 | 真扩展窗口截图（`guard-window-520x400.png`、`guard-window-long-teaser.png`） | 头部/正文/底部三段对齐，引用块 3–4 行不裁切，无焦点环，无双层引号 |
+| 回归 | typecheck / `npm test` / `npm run build` | 0 error；20 文件 248 例；content 46.45 kB、background 4.99 kB |
+| 真机 | 知乎页切标签页 | 待用户复验（本轮只改视觉与落点，未动触发链路） |

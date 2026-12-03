@@ -13,7 +13,7 @@ const AUTO_CLOSE_MS = 20_000;
 /** 开窗后这段时间不判「人回来了」：小窗自己抢焦点时文章窗会失焦，误判会立刻自关 */
 const FOCUS_GRACE_MS = 2_600;
 const WATCH_INTERVAL_MS = 800;
-const TEASER_MAX_CHARS = 62;
+const TEASER_MAX_CHARS = 96;
 const TITLE_MAX_CHARS = 20;
 
 const params = new URLSearchParams(window.location.search);
@@ -73,6 +73,8 @@ const teaserEl = el('teaser');
 const countdownEl = el('countdown');
 const backBtn = el<HTMLButtonElement>('back');
 const leaveBtn = el<HTMLButtonElement>('leave');
+// 右上角 ×：等同于「返回文章」——关掉窗就留在原文，顺手也给 content 一个回执
+const closeBtn = el<HTMLButtonElement>('close');
 
 // 官方素材随构建拷进 dist/assets，扩展页可直接取；取不到就只显示文字，不留破图
 petImg.addEventListener('error', () => {
@@ -82,7 +84,13 @@ petImg.src = chrome.runtime.getURL('assets/liukanshan/打招呼_4秒_320x320_20f
 
 sourceEl.textContent = title ? `《${truncate(title, TITLE_MAX_CHARS)}》` : '这篇文章';
 // 文案兜底只在参数缺失时出现：正常路径一定有正文原句（没有就不开窗）
-teaserEl.textContent = teaser ? `「${truncate(teaser, TEASER_MAX_CHARS)}」` : '「后头还有几句没摊开。」';
+// 原句自己就带引号（对话、书名引文）时不再套一层，否则会出现「…。」」这样的双层括号
+const quoted = /[「」“”"]/.test(teaser);
+teaserEl.textContent = teaser
+  ? quoted
+    ? truncate(teaser, TEASER_MAX_CHARS)
+    : `「${truncate(teaser, TEASER_MAX_CHARS)}」`
+  : '「后头还有几句没摊开。」';
 
 function stopTimers(): void {
   if (countdownTimer) {
@@ -157,6 +165,7 @@ if (goTarget) {
 }
 
 backBtn.addEventListener('click', () => void goBack());
+closeBtn.addEventListener('click', () => void goBack());
 leaveBtn.addEventListener('click', () => void leave());
 
 window.addEventListener('focus', () => {
@@ -186,7 +195,7 @@ function startCountdown(): void {
   const startedAt = Date.now();
   const tick = (): void => {
     const left = Math.max(0, Math.ceil((AUTO_CLOSE_MS - (Date.now() - startedAt)) / 1000));
-    countdownEl.textContent = left > 0 ? `窗口 ${left} 秒后自动收起` : '窗口正在收起…';
+    countdownEl.textContent = left > 0 ? `${left} 秒后自动收起` : '正在收起…';
     if (left === 0) closeQuietly();
   };
   tick();
@@ -212,4 +221,5 @@ async function checkReturned(): Promise<void> {
 
 startCountdown();
 watchTimer = window.setInterval(() => void checkReturned(), WATCH_INTERVAL_MS);
-backBtn.focus();
+// 焦点给整张卡片而不是按钮：否则蓝色主按钮上会压一圈焦点环，键盘 Enter/Esc 仍可用
+document.querySelector<HTMLElement>('.zm')?.focus();
