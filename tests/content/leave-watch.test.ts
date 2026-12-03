@@ -162,6 +162,25 @@ describe('离开判定', () => {
     expect(counts.leave).toBe(0);
   });
 
+  it('shouldArm 说「别算」时（自家面板造成的失焦）不判定', async () => {
+    const counts = { leave: 0 };
+    const h = harness();
+    attachLeaveWatch({
+      win: h.win,
+      doc: h.doc,
+      signal: h.signal,
+      delayMs: 10,
+      shouldArm: () => false,
+      onLeave: () => {
+        counts.leave += 1;
+      },
+    });
+
+    h.fire('blur');
+    await wait(40);
+    expect(counts.leave).toBe(0);
+  });
+
   it('abort 后定时器被撤，不再回调', async () => {
     const counts = { leave: 0 };
     const h = harness();

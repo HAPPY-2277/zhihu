@@ -246,6 +246,17 @@ footer {
   grid-template-columns: repeat(2, 1fr);
 }
 
+/* 上次判定原因：排查「为什么不弹」的第一现场 */
+.guard-reason {
+  margin: 9px 0 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fbf3e8;
+  color: #8a6d4f;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .guard-toggle.is-on {
   border-color: #ffc9a8;
   background: #fff3e8;

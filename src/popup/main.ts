@@ -32,6 +32,7 @@ const urlEl = el('url');
 const updatedEl = el('updated');
 const loopEl = el('loop');
 const guardCountEl = el('guard-count');
+const guardReasonEl = el('guard-reason');
 const guardTryEl = el('guard-try') as HTMLButtonElement;
 const guardToggleEl = el('guard-toggle') as HTMLButtonElement;
 
@@ -43,6 +44,23 @@ const PET_STATE_TEXT: Record<PetState, string> = {
   working: '电脑',
   sleepy: '瞌睡',
   hook: '运球',
+};
+
+/** 守护判定的原因文案：对不上就说「未记录」，别让面板显示英文码 */
+const GUARD_WHY: Record<string, string> = {
+  idle: '还没判定过',
+  shown: '已弹出，等你在小窗里选',
+  off: '开关已关',
+  busy: '已经有一扇小窗开着',
+  hook: '引子正在气泡上，先让人走',
+  'no-reader': '正文未就绪或不达标',
+  'gave-up': '本篇已选「忍痛离开」，不再拦',
+  capped: '本篇已弹满 2 次',
+  cooling: '90 秒冷却中',
+  progress: '进度不在 5%–95%',
+  'no-teaser': '后文挑不出 12–56 字的原句',
+  'send-failed': '后台没响应（重载扩展后请刷新页面）',
+  'create-failed': '开窗失败，看扩展后台日志',
 };
 
 /** 四个碰撞动作；括号里是对应的鼠标落点，方便和第三节的碰撞逻辑对照 */
@@ -92,7 +110,7 @@ function setValues(values: {
   paragraphCount?: number;
   pet?: PetState;
   action?: PetAction;
-  guard?: { shown: number; gaveUp: boolean };
+  guard?: { shown: number; gaveUp: boolean; reason?: string };
 }): void {
   titleEl.textContent = values.title ?? '—';
   totalCharsEl.textContent = values.totalChars === undefined ? '—' : String(values.totalChars);
@@ -112,6 +130,13 @@ function setValues(values: {
       ? '已表态离开'
       : `${values.guard.shown} / 2`
     : '—';
+  // 连 guard 字段都没有，说明页面里跑的还是旧内容脚本（没重载扩展 / 没刷新页面）
+  if (!values.guard) {
+    guardReasonEl.textContent = '上次判定：未上报（内容脚本是旧版？重载扩展并刷新本页）';
+  } else {
+    const why = values.guard.reason;
+    guardReasonEl.textContent = why ? `上次判定：${GUARD_WHY[why] ?? why}` : '上次判定：—';
+  }
 }
 
 function showUnavailable(status: string, message: string): void {

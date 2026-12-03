@@ -107,8 +107,12 @@ interface PageInstance {
   guardLastAt: number;
   /** 有一扇守护小窗开着：开着期间不再判定，免得来回弹 */
   guardOpen: boolean;
+  /** 这扇窗是什么时候开的：窗被强关（X / 系统回收）时没有回执，靠它自愈 */
+  guardOpenAt: number;
   /** 最近一次收到调试面板轮询的时刻：面板一开，页面必然失焦，不能把自己的面板当成「离开」 */
   lastPanelPingAt: number;
+  /** 最近一次守护判定的结果（shown / 各种跳过原因），面板与 DevTools 都读它 */
+  guardReason: string;
 }
 
 let current: PageInstance | null = null;
@@ -208,6 +212,17 @@ async function fireHook(instance: PageInstance): Promise<void> {
   }
 }
 
+/**
+ * 记录一次守护判定。静的失败最难查，所以原因既进 console（过滤 zhpet-guard），
+ * 也挂到宿主 data 属性与 GetStateResponse 上，面板能直接显示「这次为什么没弹」。
+ */
+function noteGuard(instance: PageInstance, reason: string): void {
+  if (instance.guardReason === reason) return;
+  instance.guardReason = reason;
+  console.debug('[zhpet-guard]', reason);
+  if (instance.host) instance.host.element.dataset.guardReason = reason;
+}
+
 type GuardAttempt =
   | { ok: true }
   /** busy：已经有一扇窗在问，读者正在被问 */
@@ -219,17 +234,28 @@ type GuardAttempt =
  * 只把「一句原文 + 标题」发给 background，正文段落不出页面（§0.7）。
  * 挑不出可引的原话就不弹：R01 宁可不说，也不编；顺带挡住「读到结尾还要拦人」。
  */
-async function openGuard(instance: PageInstance, target?: LeaveTarget): Promise<GuardAttempt> {
+async function openGuard(
+  instance: PageInstance,
+  target?: LeaveTarget,
+  options: { countQuota?: boolean } = {},
+): Promise<GuardAttempt> {
   const snapshot = instance.reader?.getSnapshot();
-  if (!snapshot?.eligible) return { ok: false, reason: 'no-reader' };
+  if (!snapshot?.eligible) {
+    noteGuard(instance, 'no-reader');
+    return { ok: false, reason: 'no-reader' };
+  }
   // 引子正在气泡上或正在生成时不抢话：两条挽留在同一秒出现就成了骚扰
   if (instance.generating || instance.lastHook || instance.machine.state === 'hook') {
+    noteGuard(instance, 'hook');
     return { ok: false, reason: 'no-reader' };
   }
 
   const paragraphs = instance.reader?.getParagraphs?.() ?? [];
   const teaser = pickTeaser(paragraphs, snapshot.progress);
-  if (!teaser) return { ok: false, reason: 'no-teaser' };
+  if (!teaser) {
+    noteGuard(instance, 'no-teaser');
+    return { ok: false, reason: 'no-teaser' };
+  }
 
   let response: GuardOpenResponse | null = null;
   try {
@@ -242,47 +268,80 @@ async function openGuard(instance: PageInstance, target?: LeaveTarget): Promise<
     response = isGuardOpenResponse(raw) ? raw : null;
   } catch {
     // 刚重载扩展时 background 还没起来：这一次不弹，等下次离开
+    noteGuard(instance, 'send-failed');
     return { ok: false, reason: 'send-failed' };
   }
 
   // busy（已经有一扇开着）不算弹过，否则限流额度会被空窗吃掉
   if (response?.ok !== true) {
-    return { ok: false, reason: response?.reason === 'busy' ? 'busy' : 'send-failed' };
+    const busy = response?.reason === 'busy';
+    noteGuard(instance, busy ? 'busy' : 'create-failed');
+    return { ok: false, reason: busy ? 'busy' : 'send-failed' };
   }
+  const now = Date.now();
   instance.guardOpen = true;
-  instance.guardShown += 1;
-  instance.guardLastAt = Date.now();
+  instance.guardOpenAt = now;
+  // 面板「试一下」只是演示：不能吃掉单篇 2 次额度，也不能把读者拖进 90s 冷却
+  if (options.countQuota !== false) {
+    instance.guardShown += 1;
+    instance.guardLastAt = now;
+  }
+  noteGuard(instance, 'shown');
   return { ok: true };
 }
 
 /**
- * 面板静默期：调试面板每 250ms 轮询一次，面板一开页面就失焦——
- * 不能把自己家的面板当成「读者走了」，否则每次看面板都会弹小窗。
+ * 调试面板每 250ms 轮询一次，面板一开页面立刻失焦。用「最近 700ms 有没有收到面板轮询」
+ * 判断这次失焦是不是自家面板造成的——比一段固定的静默期准确，不会误伤「关掉面板马上去别的页」。
  */
-const PANEL_QUIET_MS = 4000;
+const PANEL_PING_WINDOW_MS = 700;
+/** 小窗最长存活 20s（自动收起），留一倍余量；超过就认定回执丢了，别再卡住判定 */
+const GUARD_OPEN_TTL_MS = 40_000;
 
-/** 自动路径：先过限流与开关判定，再开窗。判定失败都静默，不打扰读者 */
-async function maybeShowGuard(instance: PageInstance): Promise<void> {
-  if (instance.guardOpen) return;
-  if (Date.now() - instance.lastPanelPingAt < PANEL_QUIET_MS) return;
+/**
+ * 这一次能不能弹。返回 null 表示可以；否则返回跳过原因（同时记进 guardReason）。
+ * 自动路径与链接拦截共用，保证两边口径一致——否则「点链接没反应」会查不清是哪条规则拦的。
+ */
+function guardBlockReason(instance: PageInstance): string | null {
+  if (!leaveGuardEnabled) return 'off';
+  if (instance.guardOpen) {
+    // 小窗 20s 自动收起；超过 40s 还记着「开着」，说明它是被 X 关的、回执没送到，自愈
+    if (Date.now() - instance.guardOpenAt < GUARD_OPEN_TTL_MS) return 'busy';
+    instance.guardOpen = false;
+  }
+  // 引子正在说（或正在生成）就先让人走：两条挽留不能挤在同一秒
+  if (instance.generating || instance.lastHook || instance.machine.state === 'hook') return 'hook';
+
   const snapshot = instance.reader?.getSnapshot();
-  if (!snapshot?.eligible) return;
+  if (!snapshot?.eligible) return 'no-reader';
 
   const decision = decideGuard({
     now: Date.now(),
     progress: snapshot.progress,
     state: { shown: instance.guardShown, gaveUp: instance.guardGaveUp, lastShownAt: instance.guardLastAt },
   });
-  if (!decision.show) return;
+  if (!decision.show) return decision.reason;
 
-  if (!leaveGuardEnabled) return;
+  // 挑不出能当引子的原话就别弹：小窗上空着一句原文，不如不打扰
+  const paragraphs = instance.reader?.getParagraphs?.() ?? [];
+  if (!pickTeaser(paragraphs, snapshot.progress)) return 'no-teaser';
+  return null;
+}
+
+/** 自动路径（切窗口 / 切标签页）：先过判定，再开窗。跳过都静默，但会留原因 */
+async function maybeShowGuard(instance: PageInstance): Promise<void> {
+  const blocked = guardBlockReason(instance);
+  if (blocked) {
+    noteGuard(instance, blocked);
+    return;
+  }
   await openGuard(instance);
 }
 
 /** 调试面板的「试一下」：绕过单篇限流与开关，其余规则不变（演示与人工验收用） */
 async function forceGuard(instance: PageInstance | null): Promise<DebugGuardResponse> {
   if (!instance) return { ok: false, reason: 'no-reader' };
-  const attempt = await openGuard(instance);
+  const attempt = await openGuard(instance, undefined, { countQuota: false });
   return attempt.ok ? { ok: true } : { ok: false, reason: attempt.reason };
 }
 
@@ -291,25 +350,12 @@ async function forceGuard(instance: PageInstance | null): Promise<DebugGuardResp
  * 必须同步——捕获阶段不 preventDefault，页面就已经跳走了，异步读完设置再拦是来不及的。
  */
 function shouldHoldFor(instance: PageInstance): boolean {
-  if (!leaveGuardEnabled) return false;
-  if (instance.guardOpen) return false;
-  if (Date.now() - instance.lastPanelPingAt < PANEL_QUIET_MS) return false;
-  // 引子正在说（或正在生成）就先让人走：两条挽留不能挤在同一秒
-  if (instance.generating || instance.lastHook || instance.machine.state === 'hook') return false;
-
-  const snapshot = instance.reader?.getSnapshot();
-  if (!snapshot?.eligible) return false;
-
-  const decision = decideGuard({
-    now: Date.now(),
-    progress: snapshot.progress,
-    state: { shown: instance.guardShown, gaveUp: instance.guardGaveUp, lastShownAt: instance.guardLastAt },
-  });
-  if (!decision.show) return false;
-
-  // 挑不出能当引子的原话就别按：按住又立刻放行，读者只会觉得点了没反应
-  const paragraphs = instance.reader?.getParagraphs?.() ?? [];
-  return pickTeaser(paragraphs, snapshot.progress) !== null;
+  const blocked = guardBlockReason(instance);
+  if (blocked) {
+    noteGuard(instance, blocked);
+    return false;
+  }
+  return true;
 }
 
 /** 放行：小窗没能开出来时，把读者原本要去的那一页补上，别让人白点一下 */
@@ -523,7 +569,9 @@ function mount(url: string): void {
     guardGaveUp: false,
     guardLastAt: 0,
     guardOpen: false,
+    guardOpenAt: 0,
     lastPanelPingAt: 0,
+    guardReason: 'idle',
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -572,6 +620,8 @@ function mount(url: string): void {
     win: window,
     doc: document,
     signal: controller.signal,
+    // 面板刚还在轮询 → 这次失焦是它自己造成的，不进判定
+    shouldArm: () => Date.now() - instance.lastPanelPingAt >= PANEL_PING_WINDOW_MS,
     onLeave: () => {
       void maybeShowGuard(instance);
     },
@@ -631,7 +681,7 @@ function getState(): GetStateResponse {
     ok: true,
     snapshot,
     loop: current.loopRunning,
-    guard: { shown: current.guardShown, gaveUp: current.guardGaveUp },
+    guard: { shown: current.guardShown, gaveUp: current.guardGaveUp, reason: current.guardReason },
     ...(pet ? { pet } : {}),
     ...(action ? { action } : {}),
     ...(hook ? { hook } : {}),

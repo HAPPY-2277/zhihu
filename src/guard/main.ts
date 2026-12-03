@@ -48,6 +48,12 @@ const openInNewTab = params.get('newTab') === '1';
 let acting = false;
 let countdownTimer = 0;
 let watchTimer = 0;
+/**
+ * 本窗是否真的拿到过焦点。Windows 的前台锁可能让新窗开在别的应用后面，
+ * 这时文章窗仍是 focused，「读者回来了」的判定会误判成立、把窗秒关——
+ * 实测表现就是「点了没反应」。所以只有确实聚焦过，才允许按「人回来了」自动关。
+ */
+let wasFocused = document.hasFocus();
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -153,6 +159,19 @@ if (goTarget) {
 backBtn.addEventListener('click', () => void goBack());
 leaveBtn.addEventListener('click', () => void leave());
 
+window.addEventListener('focus', () => {
+  wasFocused = true;
+});
+
+// 没抢到焦点时自救一次：隔一会儿再明确要一次前台（前台锁放行时就到前面来了）
+window.setTimeout(() => {
+  if (acting || wasFocused) return;
+  void chrome.windows
+    .getCurrent()
+    .then((win) => (typeof win.id === 'number' ? chrome.windows.update(win.id, { focused: true, drawAttention: true }) : null))
+    .catch(() => undefined);
+}, 700);
+
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
@@ -177,6 +196,8 @@ function startCountdown(): void {
 /** 读者自己点回文章标签页时安静关掉——不需要再按「返回文章」 */
 async function checkReturned(): Promise<void> {
   if (acting || tabId === 0) return;
+  // 从没聚焦过就谈不上「回来」，别把自己误关
+  if (!wasFocused) return;
   if (Date.now() - openedAt < FOCUS_GRACE_MS) return;
   try {
     const tab = await chrome.tabs.get(tabId);

@@ -126,12 +126,17 @@ export async function openGuardWindow(
       focused: true,
       ...placeOver(target),
     });
-    if (typeof created?.id !== 'number') return { ok: false, reason: 'create-failed' };
+    if (typeof created?.id !== 'number') {
+      console.warn('[zhpet-guard] windows.create 没有返回窗口 id');
+      return { ok: false, reason: 'create-failed' };
+    }
     await remember(created.id);
     // Windows 的前台锁可能把新窗压在其他应用后面：再明确要一次焦点（失败不算开窗失败）
     chrome.windows.update(created.id, { focused: true, drawAttention: true }).catch(() => undefined);
     return { ok: true, windowId: created.id };
-  } catch {
+  } catch (error) {
+    // 开窗失败是「读者完全看不到任何反应」的唯一原因，必须留在 SW 控制台里
+    console.warn('[zhpet-guard] 开窗失败', error instanceof Error ? error.message : String(error));
     return { ok: false, reason: 'create-failed' };
   }
 }

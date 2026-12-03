@@ -66,8 +66,8 @@ export type GetStateResponse =
       loop?: boolean;
       /** 最近一次引子的展示信息，不含正文（调试面板与机器取数用） */
       hook?: { text: string; source: HookSource; cached: boolean };
-      /** 离开守护计数：本篇已弹几次、读者是否已表态离开（2026-12-03 增量） */
-      guard?: { shown: number; gaveUp: boolean };
+      /** 离开守护计数与最近一次判定原因（2026-12-03 增量） */
+      guard?: { shown: number; gaveUp: boolean; reason?: string };
     }
   | { ok: false; reason: IneligibleReason | 'not-ready' };
 

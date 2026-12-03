@@ -10,9 +10,11 @@
 import type { Paragraph } from './types';
 
 export const TEASER_MIN_CHARS = 12;
-export const TEASER_MAX_CHARS = 48;
-/** 只往后看 18%：够近才叫「接下来」，也把真正的结论留在原文里 */
-export const TEASER_SPAN = 0.18;
+export const TEASER_MAX_CHARS = 56;
+/** 往后看 22%：够近才叫「接下来」，也把真正的结论留在原文里 */
+export const TEASER_SPAN = 0.22;
+/** 至少看 4 段：短文章的段落长，只看两段经常挑不出可用的一句 */
+export const TEASER_MIN_PARAGRAPHS = 4;
 /** 快读到底就别再拦了：剩下的是收尾，拦下来也换不回注意力 */
 export const TEASER_MAX_PROGRESS = 0.95;
 
@@ -111,7 +113,7 @@ export function pickTeaser(paragraphs: readonly Paragraph[], progress: number): 
 
   const start = Math.min(total - 1, Math.floor(clamped * total));
   // 末两段多半是收束与结论，整段不取（R01）
-  const stop = Math.min(total - 2, start + Math.max(2, Math.ceil(total * TEASER_SPAN)));
+  const stop = Math.min(total - 2, start + Math.max(TEASER_MIN_PARAGRAPHS, Math.ceil(total * TEASER_SPAN)));
 
   let best: { teaser: Teaser; score: number } | null = null;
   for (let idx = start; idx < stop; idx += 1) {

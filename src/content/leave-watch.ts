@@ -17,11 +17,16 @@ export interface LeaveWatchOptions {
   onLeave: () => void;
   /** 人回来了；仅在上次真的触发过之后回调 */
   onReturn?: () => void;
+  /**
+   * 这次失焦要不要进判定。用来排掉「自己家的调试面板」造成的失焦——
+   * 它的回执只有轮询消息，没有别的信号能把「面板」和「真的走了」分开。
+   */
+  shouldArm?: () => boolean;
   delayMs?: number;
 }
 
 export function attachLeaveWatch(options: LeaveWatchOptions): void {
-  const { win, doc, signal, onLeave, onReturn } = options;
+  const { win, doc, signal, onLeave, onReturn, shouldArm } = options;
   const delayMs = options.delayMs ?? LEAVE_DELAY_MS;
 
   let timer = 0;
@@ -39,6 +44,7 @@ export function attachLeaveWatch(options: LeaveWatchOptions): void {
 
   const arm = (): void => {
     if (timer || fired) return;
+    if (shouldArm && !shouldArm()) return;
     timer = win.setTimeout(() => {
       timer = 0;
       // 定时器到点前已经回来（或一直有焦点）就不打扰
