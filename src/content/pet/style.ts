@@ -17,6 +17,7 @@ export const PET_CSS = `
   .zhpet-pet-frame {
     position: absolute;
     inset: 0;
+    z-index: 1;
     width: 128px;
     height: 128px;
     object-fit: contain;
@@ -24,8 +25,47 @@ export const PET_CSS = `
     transition: opacity 120ms linear;
     user-select: none;
     -webkit-user-drag: none;
+    transform-origin: 50% 88%;
   }
   .zhpet-pet-frame.is-active { opacity: 1; }
+
+  /*
+   * 碰撞反应：bounce / tickle / run 三支已是独立生成的 GIF（动作本身在素材里，
+   * 见 docs/change-requests/pet-interaction-2026-12-03.md §8），CSS 不再叠加形变，
+   * 否则会和素材里的运动打架。wave 仍是官方打招呼 GIF + CSS 轻摆。
+   */
+  .zhpet-pet[data-action='wave'] { --zhpet-action-ms: 2600ms; }
+  .zhpet-pet[data-action='wave'] .zhpet-pet-frame {
+    animation: zhpet-wave var(--zhpet-action-ms) ease-in-out 1 both;
+  }
+  .zhpet-pet[data-action='wave']::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
+    right: 0;
+    top: 26%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #a8d8ff;
+    box-shadow: 10px 14px 0 -1px #ffc9de, 2px 30px 0 -1px #ffe08a;
+    animation: zhpet-sparkle 640ms ease-in-out infinite;
+  }
+  @keyframes zhpet-wave {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    25% { transform: rotate(-5deg) translateY(-4px); }
+    50% { transform: rotate(3deg) translateY(0); }
+    75% { transform: rotate(-4deg) translateY(-3px); }
+  }
+  @keyframes zhpet-sparkle {
+    0%, 100% { opacity: 0.2; transform: scale(0.7) rotate(0deg); }
+    50% { opacity: 1; transform: scale(1.15) rotate(18deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .zhpet-pet[data-action='wave'] .zhpet-pet-frame { animation: none; }
+    .zhpet-pet[data-action='wave']::after { animation: none; }
+  }
   .zhpet-bubble {
     position: absolute;
     right: 0;

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>确定要离开吗 · 看山伴读</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="card" role="dialog" aria-label="离开确认">
+      <header class="head">
+        <img id="pet" class="pet" alt="刘看山" />
+        <div class="say">
+          <p class="eyebrow">看山伴读 · 离开守护</p>
+          <h1>确定要离开吗？</h1>
+          <p id="source" class="source">这篇文章</p>
+        </div>
+      </header>
+
+      <figure class="quote">
+        <figcaption>后面这句你还没读到</figcaption>
+        <blockquote id="teaser">…</blockquote>
+      </figure>
+
+      <div class="actions">
+        <button id="back" class="primary" type="button">返回文章</button>
+        <button id="leave" class="ghost" type="button">忍痛离开</button>
+      </div>
+
+      <p id="countdown" class="countdown">窗口 20 秒后自动收起</p>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,16 @@
 // popup 调试面板：只读 content 快照，250ms 轮询，关闭即停（页面卸载自然停止）。
-import { MSG_DEBUG_STATE, MSG_GET_STATE, type GetStateResponse } from '../shared/messages';
-import type { PetState } from '../shared/types';
+// 十个动作的逐个点按与自动巡演都只切展示层，不写 storage、不参与阅读驱动的评分（R03）。
+// 巡演本体跑在 content 里，所以关掉面板也能接着演。
+import {
+  MSG_DEBUG_GUARD,
+  MSG_DEBUG_LOOP,
+  MSG_DEBUG_STATE,
+  MSG_GET_STATE,
+  type DebugGuardResponse,
+  type GetStateResponse,
+} from '../shared/messages';
+import { patchSettings, readSettings } from '../content/settings';
+import type { PetAction, PetState } from '../shared/types';
 
 const POLL_INTERVAL_MS = 250;
 
@@ -20,6 +30,10 @@ const paragraphCountEl = el('paragraph-count');
 const petStateEl = el('pet-state');
 const urlEl = el('url');
 const updatedEl = el('updated');
+const loopEl = el('loop');
+const guardCountEl = el('guard-count');
+const guardTryEl = el('guard-try') as HTMLButtonElement;
+const guardToggleEl = el('guard-toggle') as HTMLButtonElement;
 
 /** 六态中文名：人工点按时要能一眼对上是哪一段 GIF */
 const PET_STATE_TEXT: Record<PetState, string> = {
@@ -29,6 +43,14 @@ const PET_STATE_TEXT: Record<PetState, string> = {
   working: '电脑',
   sleepy: '瞌睡',
   hook: '运球',
+};
+
+/** 四个碰撞动作；括号里是对应的鼠标落点，方便和第三节的碰撞逻辑对照 */
+const PET_ACTION_TEXT: Record<PetAction, string> = {
+  bounce: '蹦蹦跳跳（头）',
+  tickle: '挠痒打滚（身体）',
+  run: '起跑冲刺（脚）',
+  wave: '招手致意（手）',
 };
 
 const REASON_TEXT: Record<string, string> = {
@@ -69,6 +91,8 @@ function setValues(values: {
   charsPerSec?: number;
   paragraphCount?: number;
   pet?: PetState;
+  action?: PetAction;
+  guard?: { shown: number; gaveUp: boolean };
 }): void {
   titleEl.textContent = values.title ?? '—';
   totalCharsEl.textContent = values.totalChars === undefined ? '—' : String(values.totalChars);
@@ -78,14 +102,31 @@ function setValues(values: {
     values.charsPerSec === undefined ? '—' : `${values.charsPerSec.toFixed(1)} 字/秒`;
   paragraphCountEl.textContent =
     values.paragraphCount === undefined ? '—' : String(values.paragraphCount);
-  petStateEl.textContent = values.pet ? PET_STATE_TEXT[values.pet] : '—';
+  petStateEl.textContent = values.action
+    ? PET_ACTION_TEXT[values.action]
+    : values.pet
+      ? PET_STATE_TEXT[values.pet]
+      : '—';
+  guardCountEl.textContent = values.guard
+    ? values.guard.gaveUp
+      ? '已表态离开'
+      : `${values.guard.shown} / 2`
+    : '—';
 }
 
 function showUnavailable(status: string, message: string): void {
   setStatus(status, 'unsupported');
   setMessage(message);
   setValues({});
+  setActive(null);
 }
+
+async function activeTabId(): Promise<number | null> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tab?.id ?? null;
+}
+
+let loopRunning = false;
 
 async function tick(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -93,12 +134,12 @@ async function tick(): Promise<void> {
     showUnavailable('无法读取标签页', '请先打开知乎回答页或专栏页，再点开扩展。');
     return;
   }
-
-  urlEl.textContent = tab.url ?? '（无权限读取地址）';
+  const tabId = tab.id;
+  urlEl.textContent = tab.url ?? '—';
 
   let response: unknown;
   try {
-    response = await chrome.tabs.sendMessage(tab.id, { type: MSG_GET_STATE });
+    response = await chrome.tabs.sendMessage(tabId, { type: MSG_GET_STATE });
   } catch {
     showUnavailable('当前页不适用', '内容脚本未注入：只有知乎回答页 / 专栏页会加载。');
     return;
@@ -127,28 +168,141 @@ async function tick(): Promise<void> {
     charsPerSec: response.snapshot.charsPerSec,
     paragraphCount: response.snapshot.paragraphCount,
     pet: response.pet,
+    action: response.action,
+    guard: response.guard,
   });
+
+  // 巡演由 content 驱动，面板只跟着快照点亮对应按钮
+  setActive(
+    response.action
+      ? { kind: 'action', value: response.action }
+      : response.pet
+        ? { kind: 'state', value: response.pet }
+        : null,
+  );
+  loopRunning = response.loop === true;
+  renderLoopButton();
   updatedEl.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
 }
 
-/** 六态点按：只切展示态，不写 storage、不参与验收评分（2-1 人工判定） */
-async function forceState(state: PetState): Promise<void> {
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab?.id) return;
+type ProbeItem = { kind: 'state'; value: PetState } | { kind: 'action'; value: PetAction };
+
+const probeButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('button[data-state], button[data-action]'),
+);
+
+function setActive(item: ProbeItem | null): void {
+  for (const button of probeButtons) {
+    const isState = button.dataset.state !== undefined;
+    const active =
+      item !== null &&
+      (isState
+        ? item.kind === 'state' && item.value === button.dataset.state
+        : item.kind === 'action' && item.value === button.dataset.action);
+    button.classList.toggle('is-active', active);
+  }
+}
+
+/** 点按与巡演共用同一条 DEBUG_STATE 通道：六态带 state，动作带 action */
+async function forceItem(item: ProbeItem): Promise<void> {
+  const tabId = await activeTabId();
+  if (!tabId) return;
+  const message =
+    item.kind === 'state'
+      ? { type: MSG_DEBUG_STATE, state: item.value }
+      : { type: MSG_DEBUG_STATE, action: item.value };
   try {
-    await chrome.tabs.sendMessage(tab.id, { type: MSG_DEBUG_STATE, state });
-    petStateEl.textContent = PET_STATE_TEXT[state];
+    await chrome.tabs.sendMessage(tabId, message);
+    setActive(item);
   } catch {
     setMessage('内容脚本未响应：请确认当前页是知乎长文页。');
   }
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-state]')) {
+function renderLoopButton(): void {
+  loopEl.textContent = loopRunning ? '自动循环播放（开）' : '自动循环播放（关）';
+  loopEl.setAttribute('aria-pressed', String(loopRunning));
+  loopEl.classList.toggle('is-on', loopRunning);
+}
+
+async function toggleLoop(): Promise<void> {
+  const tabId = await activeTabId();
+  if (!tabId) return;
+  try {
+    const response = (await chrome.tabs.sendMessage(tabId, {
+      type: MSG_DEBUG_LOOP,
+      running: !loopRunning,
+    })) as { ok?: boolean; running?: boolean } | undefined;
+    if (response?.ok !== true) {
+      setMessage('巡演没起来：请确认当前页已挂上桌宠。');
+      return;
+    }
+    loopRunning = response.running === true;
+    renderLoopButton();
+  } catch {
+    setMessage('内容脚本未响应：请确认当前页是知乎长文页。');
+  }
+}
+
+for (const button of probeButtons) {
   button.addEventListener('click', () => {
     const state = button.dataset.state as PetState | undefined;
-    if (state) void forceState(state);
+    const action = button.dataset.action as PetAction | undefined;
+    if (state) void forceItem({ kind: 'state', value: state });
+    else if (action) void forceItem({ kind: 'action', value: action });
   });
 }
+
+loopEl.addEventListener('click', () => void toggleLoop());
+
+/** 离开守护开关。旧配置没有这个字段，按开启处理（DEFAULT_SETTINGS 里也是 true） */
+let guardOn = true;
+
+function renderGuardToggle(): void {
+  guardToggleEl.textContent = guardOn ? '离开守护（开）' : '离开守护（关）';
+  guardToggleEl.setAttribute('aria-pressed', String(guardOn));
+  guardToggleEl.classList.toggle('is-on', guardOn);
+}
+
+async function toggleGuard(): Promise<void> {
+  guardOn = !guardOn;
+  renderGuardToggle();
+  // 写盘即可：content 侧在每次真正要弹之前才读，不需要立刻通知页面
+  await patchSettings({ leaveGuard: guardOn });
+}
+
+const GUARD_REASON_TEXT: Record<string, string> = {
+  'no-reader': '正文还没解析好，或桌宠正在说引子，稍等再试。',
+  'no-teaser': '后文挑不出能当引子的原句，这次不弹（宁可不弹也不编）。',
+  'busy': '已经有一扇守护小窗开着，先处理那一扇。',
+  'send-failed': '没弹出来：后台未响应，稍后再试。',
+};
+
+async function tryGuard(): Promise<void> {
+  const tabId = await activeTabId();
+  if (!tabId) return;
+  try {
+    const raw: unknown = await chrome.tabs.sendMessage(tabId, { type: MSG_DEBUG_GUARD });
+    const response = raw as DebugGuardResponse | undefined;
+    if (response?.ok === true) {
+      // 小窗会抢焦点，这个面板随之关闭，所以提示只作兜底
+      setMessage('守护小窗已弹出：它一出现就会把焦点拿过去，这个面板会先关掉。');
+      return;
+    }
+    const reason = response && response.ok === false ? response.reason : '';
+    setMessage(GUARD_REASON_TEXT[reason] ?? '没弹出来：内容脚本未响应。');
+  } catch {
+    setMessage('内容脚本未响应：请确认当前页是知乎长文页。');
+  }
+}
+
+guardTryEl.addEventListener('click', () => void tryGuard());
+guardToggleEl.addEventListener('click', () => void toggleGuard());
+
+void readSettings().then((settings) => {
+  guardOn = settings.leaveGuard !== false;
+  renderGuardToggle();
+});
 
 let busy = false;
 async function safeTick(): Promise<void> {

@@ -1,11 +1,16 @@
-// 无状态转发：知乎站内 SPA 跳转通知 + 引子代理请求（E11：不存任何状态）。
+// 无状态转发：知乎站内 SPA 跳转通知 + 引子代理请求 + 离开守护开窗（E11：业务状态不放 background）。
 import {
+  MSG_GUARD_OPEN,
   MSG_HOOK_REQUEST,
   MSG_NAVIGATION,
-  type HookRequest,
+  type GuardOpenResponse,
+  type HookRequestAction,
   type HookRequestResponse,
   type NavigationNotice,
 } from '../shared/messages';
+import type { LeaveTarget } from '../shared/leave-target';
+import type { OutboundPayload } from '../shared/types';
+import { openGuardWindow, watchGuardWindows } from './guard';
 import { forwardHook, type ProxyLogLine } from './proxy';
 
 // 只做粗筛，精确白名单由 content 侧判定（selectors.ts 的 shouldInject）。
@@ -34,22 +39,62 @@ function logProxy(line: ProxyLogLine): void {
   console.info('[zhpet-proxy]', line);
 }
 
+/** 消息形状一律按 unknown 收，逐字段收窄；background 不做业务判定，只守边界 */
+interface IncomingMessage {
+  type?: unknown;
+  teaser?: unknown;
+  title?: unknown;
+  target?: unknown;
+  endpoint?: unknown;
+  action?: unknown;
+  payload?: unknown;
+}
+
+const HOOK_ACTIONS = new Set<string>(['tension', 'generate', 'rewrite']);
+
+/** 结构对不对由这里把关，内容（scheme/长度）由 guard.ts 再核一遍 */
+function isLeaveTarget(value: unknown): value is LeaveTarget {
+  if (typeof value !== 'object' || value === null) return false;
+  const target = value as { url?: unknown; newTab?: unknown };
+  return typeof target.url === 'string' && typeof target.newTab === 'boolean';
+}
+
+function isOutboundPayload(value: unknown): value is OutboundPayload {
+  return typeof value === 'object' && value !== null;
+}
+
 chrome.runtime.onMessage.addListener(
-  (message: unknown, _sender, sendResponse: (response?: HookRequestResponse) => void) => {
-    const request = message as Partial<HookRequest> | null;
+  (message: unknown, sender, sendResponse: (response?: HookRequestResponse | GuardOpenResponse) => void) => {
+    const request = message as IncomingMessage | null;
+
+    // 离开守护：content 判定完才发过来，这里只开窗；sender.tab 由 content 侧带上来
+    if (request?.type === MSG_GUARD_OPEN) {
+      const target = isLeaveTarget(request.target) ? request.target : undefined;
+      void openGuardWindow(sender.tab, {
+        teaser: typeof request.teaser === 'string' ? request.teaser : '',
+        title: typeof request.title === 'string' ? request.title : '',
+        ...(target ? { target } : {}),
+      }).then(sendResponse);
+      return true;
+    }
+
     if (request?.type !== MSG_HOOK_REQUEST) return false;
-    if (!request.endpoint || !request.action || !request.payload) {
+    const endpoint = typeof request.endpoint === 'string' ? request.endpoint : '';
+    const action = typeof request.action === 'string' && HOOK_ACTIONS.has(request.action) ? request.action : '';
+    if (!endpoint || !action || !isOutboundPayload(request.payload)) {
       sendResponse({ ok: false, reason: 'bad-endpoint' });
       return false;
     }
 
     // 异步响应：返回 true 保持消息端口打开，否则 sendResponse 会被丢弃
     void forwardHook({
-      endpoint: request.endpoint,
-      action: request.action,
+      endpoint,
+      action: action as HookRequestAction,
       payload: request.payload,
       log: logProxy,
     }).then(sendResponse);
     return true;
   },
 );
+
+watchGuardWindows();

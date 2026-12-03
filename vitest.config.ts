@@ -15,8 +15,12 @@ export default defineConfig({
         'src/content/hook.ts',
         'src/content/hook-provider.ts',
         'src/content/pet/bubble.ts',
+        'src/content/pet/actions.ts',
         'src/content/reader.ts',
         'src/content/pet/machine.ts',
+        'src/content/leave-guard.ts',
+        'src/content/leave-watch.ts',
+        'src/content/leave-intent.ts',
         'src/background/proxy.ts',
       ],
       thresholds: {

@@ -1,0 +1,177 @@
+/* 离开守护小窗：400×320 的独立 popup 窗口。
+   配色跟桌宠/调试面板同一套暖色，但字号更大——这一屏只读一句原话和两个按钮。
+   字体全部走本机（CSP + 断网可用，§9），优先圆润字形。 */
+:root {
+  color-scheme: light;
+  font-family: "YouYuan", "幼圆", "Yuanti SC", "Hiragino Sans GB", "MiSans Rounded",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3d3227;
+  --ink: #3d3227;
+  --ink-soft: #a2907c;
+  --line: #f0e2d0;
+  --card: #fffdf8;
+  --accent: #ff8f5e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(165deg, #fff8ef 0%, #ffeedd 100%);
+}
+
+.card {
+  height: 100%;
+  padding: 15px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  animation: zhpet-guard-in 220ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes zhpet-guard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pet {
+  flex: none;
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(180, 120, 70, 0.16));
+}
+
+.say {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  color: #bda98f;
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #4a3826;
+}
+
+.source {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: #a2907c;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote {
+  flex: 1;
+  min-height: 0;
+  margin: 12px 0 0;
+  padding: 9px 13px 10px;
+  border: 2px dashed #f6ddc4;
+  border-radius: 15px;
+  background: #fffdf8;
+}
+
+.quote figcaption {
+  color: #b79b7c;
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+}
+
+.quote blockquote {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: #4a3a29;
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+button {
+  flex: 1;
+  height: 40px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+/* 开窗时默认聚焦「返回文章」：自己画一圈暖色光晕，不用系统那圈黑框 */
+button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffd9c2, 0 3px 0 #e0703a;
+}
+
+.primary {
+  border: 2px solid #e9773f;
+  background: linear-gradient(180deg, #ffa374 0%, #ff8f5e 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 #e0703a;
+}
+
+.primary:hover {
+  background: linear-gradient(180deg, #ffae83 0%, #ff9a6b 100%);
+}
+
+.ghost {
+  border: 2px solid #ecdfd0;
+  background: #fffdf8;
+  color: #9c8a75;
+  font-weight: 600;
+}
+
+.ghost:hover {
+  border-color: #ddc9b4;
+  color: #7d6a55;
+}
+
+.countdown {
+  margin: 8px 0 0;
+  color: #c0ac95;
+  font-size: 11.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

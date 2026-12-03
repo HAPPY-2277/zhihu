@@ -96,7 +96,15 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/intent-dom.ts` | 六信号 DOM 适配：事件归一化后喂打分器 | E01、T3-1 |
 | `src/content/hook.ts` | 引子七步流水线：切片 / 门禁 / 缓存 / 降级 | E08–E09 |
 | `src/content/hook-provider.ts` | 模型三步接口与两种实现（本地 mock、代理） | E08、§0.7 |
-| `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理转发客户端 | E10–E11 |
+| `src/content/leave-watch.ts` | 离开检测：blur / 切标签页 → 0.9s 延时判定 | 2026-12-03 增量，见 `docs/change-requests/leave-guard-2026-12-03.md` |
+| `src/content/leave-guard.ts` | 守护小窗的限流判定：单篇 2 次 / 90s / 进度区间 / 已表态离开 | R02 |
+| `src/content/leave-intent.ts` | 点链接时按住跳转：window 捕获阶段 + preventDefault，人留在原文 | 2026-12-03 第二版，见 §7 |
+| `src/shared/leave-target.ts` | 这次点击算不算离开：协议 / 同页 / 下载 / newTab 的纯判定 | R01、可单测 |
+| `src/shared/teaser.ts` | 小窗原句抽取：逐字、12–48 字、避开结论句与末两段 | R01 |
+| `src/background/guard.ts` | 守护开窗：查重、定位、`chrome.windows.create`；窗口 id 存 session | E11 |
+| `src/guard/` | 守护小窗页（400×348，返回文章 / 忍痛离开 / 20s 自动收起） | R02、§0.7 |
+| `tests/shared/teaser.test.ts`、`tests/content/leave-*.test.ts` | 原句抽取、限流判定、离开检测的单测 | 覆盖率门禁 |
+| `src/background/` | `index.ts` 无状态转发、`proxy.ts` 代理转发客户端、`guard.ts` 守护开窗 | E10–E11 |
 | `src/shared/schema.ts` | 引子 JSON Schema + 版本号 | E08 |
 | `src/shared/types.ts` | P1 正文数据类型与 `ReaderSnapshot` 契约（A 建占位，B 定稿） | 1-2、1-8 |
 | `src/shared/messages.ts` | content / background / popup 消息常量与类型 | 单一来源，popup 只读快照 |
