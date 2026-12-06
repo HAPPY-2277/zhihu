@@ -41,6 +41,7 @@ MUST 在读懂 §3 后确认当前阶段，只做该阶段范围内的事。
 ## 2. 分支、提交与推送
 
 - MUST NOT 在未获授权时执行 `git init`、建远端、push（见 A4）。
+- 2026-12-06 用户已长期授权：每次改完直接提交并 push 当前分支，不必逐次确认。`git init`、建远端、force push、改仓库设置仍走 A4。
 - 工作流：小改直接 `main`；跨天模块（content / background / dashboard / server）建分支 `类型/英文短描述`，类型 ∈ `feat|fix|docs|refactor|test|chore`，如 `feat/hook-pipeline`。完成后合回 `main`，MUST NOT 留长期分支。
 - 提交信息格式 `类型: 中文一句话描述`，≤50 字，句末不加句号，一功能一提交。MUST NOT 使用「更新」「完成」等空话。
 - MUST 提交前执行 `git diff`、`git diff --cached`、`git diff --check`。
