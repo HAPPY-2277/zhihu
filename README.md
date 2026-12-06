@@ -87,7 +87,7 @@ curl -sk -X POST https://localhost:8443/hook -H 'content-type: application/json'
 
 `server/` 部署（Cloudflare Workers）与生产密钥放法见 `server/README.md`，部署本身按 AGENTS §9 A2 另行申请。
 
-## 目录（P3 实际）
+## 目录
 
 ```
 manifest.json                  MV3 清单（构建时拷进 dist/）
@@ -95,7 +95,7 @@ vite.content.config.ts         content → IIFE 单文件
 vite.background.config.ts      background service worker → IIFE 单文件
 vite.dashboard.config.ts       dashboard + popup（HTML 入口）
 scripts/copy-manifest.mjs      构建后拷贝 manifest
-scripts/copy-assets.mjs        构建后把六段 GIF 拷进 dist/assets/liukanshan
+scripts/copy-assets.mjs        构建后把 GIF 素材拷进 dist/assets/liukanshan
 src/content/index.ts           注入入口、幂等挂载、SPA 生命周期
 src/content/host.ts            Shadow DOM 宿主 #zhpet-host
 src/content/selectors.ts       白名单、正文/标题/范围选择器（唯一存放处）
