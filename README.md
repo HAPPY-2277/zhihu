@@ -15,6 +15,12 @@
 | 安装与体验说明 | `docs/安装说明.md` |
 | 代码仓库 | https://github.com/HAPPY-2277/zhihu |
 
+## 截图
+
+| 离开守护：点链接先按住，确认后才放行 | 足迹宇宙：分区是星系，帖子是星球 |
+|---|---|
+| ![离开守护小窗](docs/evidence/leave-guard/guard-window-520x400.png) | ![足迹宇宙](docs/evidence/P4/p4-normal-demo.png) |
+
 ## 当前状态（2026-12-07 交付）
 
 > 交付快照：`npm run typecheck` 0 错误，`npm test` 379 例全绿（35 个文件），覆盖率 语句 93.76% / 分支 86.04% / 函数 96.57% / 行 97.28%，`npm run build` 通过；`content.js` 66.05 KB（gzip 24.03 KB）、`background.js` 7.85 KB。以下按阶段记录。
