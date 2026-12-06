@@ -71,6 +71,7 @@ async function relayDemoCommand(request: DemoRelayRequest): Promise<DemoCommandR
 interface IncomingMessage {
   type?: unknown;
   teaser?: unknown;
+  summary?: unknown;
   title?: unknown;
   target?: unknown;
   screen?: unknown;
@@ -114,6 +115,8 @@ chrome.runtime.onMessage.addListener(
       const screen = readScreenHint(request.screen);
       void openGuardWindow(sender.tab, {
         teaser: typeof request.teaser === 'string' ? request.teaser : '',
+        // 预生成的总结可缺省：缺了就是「只显示原句」的旧行为，不影响开窗
+        ...(typeof request.summary === 'string' ? { summary: request.summary } : {}),
         title: typeof request.title === 'string' ? request.title : '',
         ...(target ? { target } : {}),
         ...(screen ? { screen } : {}),

@@ -118,6 +118,19 @@ h1 {
   white-space: nowrap;
 }
 
+/* 预生成的后文总结：小窗主文案，比原句醒目一档；没预热到就整行 hidden */
+.zm-summary {
+  display: -webkit-box;
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: var(--zh-ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .zm-label {
   margin: 12px 0 6px;
   color: var(--zh-ink-2);

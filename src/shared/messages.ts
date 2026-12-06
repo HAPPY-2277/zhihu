@@ -166,6 +166,11 @@ export interface GuardOpenRequest {
   type: typeof MSG_GUARD_OPEN;
   /** 原文里逐字取的一句，MUST NOT 由模型改写（R01） */
   teaser: string;
+  /**
+   * 预生成的后文总结（2026-12-07 增量）：阅读过程中按进度桶提前生成并缓存，
+   * 离开时直接取用，小窗不等模型。缺省表示这次预热没赶上，降级为只显示原句（不编）。
+   */
+  summary?: string;
   /** 文章标题，小窗里做上下文提示 */
   title: string;
   /**

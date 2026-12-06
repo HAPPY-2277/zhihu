@@ -104,7 +104,7 @@ function safeTargetUrl(raw: unknown): string {
 
 export async function openGuardWindow(
   tab: chrome.tabs.Tab | undefined,
-  request: Pick<GuardOpenRequest, 'teaser' | 'title' | 'target' | 'screen'>,
+  request: Pick<GuardOpenRequest, 'teaser' | 'summary' | 'title' | 'target' | 'screen'>,
 ): Promise<GuardOpenResponse> {
   const tabId = tab?.id;
   const windowId = tab?.windowId;
@@ -123,6 +123,8 @@ export async function openGuardWindow(
 
   const teaser = sanitize(request.teaser, 90);
   if (!teaser) return { ok: false, reason: 'create-failed' };
+  // 总结是可选增强：没预热到就空着，小窗退回只显示原句，不能因此不开窗
+  const summary = sanitize(request.summary, 100);
   const title = sanitize(request.title, 60);
 
   let target: chrome.windows.Window | null = null;
@@ -144,7 +146,8 @@ export async function openGuardWindow(
 
   const url =
     `${guardPageUrl()}?tab=${tabId}&win=${windowId}` +
-    `&teaser=${encodeURIComponent(teaser)}&title=${encodeURIComponent(title)}${goQuery}`;
+    `&teaser=${encodeURIComponent(teaser)}&title=${encodeURIComponent(title)}` +
+    `${summary ? `&summary=${encodeURIComponent(summary)}` : ''}${goQuery}`;
 
   try {
     let created: chrome.windows.Window | undefined;

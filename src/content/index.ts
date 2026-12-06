@@ -32,6 +32,11 @@ import { attachLeaveIntent } from './leave-intent';
 import { attachLeaveWatch } from './leave-watch';
 import { HOOK_MAX_CHARS } from '../shared/deterministic';
 import { pickTeaser } from '../shared/teaser';
+import {
+  createGuardSummaryCache,
+  labelGuardSummary,
+  type GuardSummaryCache,
+} from './guard-summary';
 import { contentIdFromUrl } from '../shared/content-id';
 import {
   MSG_DEBUG_GUARD,
@@ -145,6 +150,10 @@ interface PageInstance {
   lastPanelPingAt: number;
   /** 最近一次守护判定的结果（shown / 各种跳过原因），面板与 DevTools 都读它 */
   guardReason: string;
+  /** 守护小窗的后文总结：按进度桶预生成，离开时直接取（2026-12-07 增量） */
+  summaryCache: GuardSummaryCache;
+  /** 预生成在跑：同页同时只跑一条，避免与第一层引子抢额度 */
+  prewarming: boolean;
 }
 
 let current: PageInstance | null = null;
@@ -384,6 +393,45 @@ function screenHint(): ScreenHint {
   };
 }
 
+/**
+ * 预生成守护小窗的后文总结（2026-12-07 增量）。
+ *
+ * 触发点是阅读进度变化，不额外开定时器：读者没动就不烧额度。
+ * 与第一层引子共用同一条流水线与同一份缓存——同一个 contentId:bucket 只会真调一次模型。
+ * 任何失败都写回 null：小窗那时退回只显示原句，绝不临场编。
+ */
+async function prewarmGuardSummary(instance: PageInstance): Promise<void> {
+  const snapshot = instance.reader?.getSnapshot();
+  if (!snapshot?.eligible) return;
+  if (!pipeline || !hookCache) return;
+  // 引子正在生成 / 上一轮预热没结束：这一轮让开，等下一次进度变化再来
+  if (instance.generating || instance.prewarming) return;
+  if (!instance.summaryCache.needs(snapshot.progress)) return;
+
+  const paragraphs = instance.reader?.getParagraphs?.() ?? [];
+  if (paragraphs.length === 0) return;
+
+  instance.prewarming = true;
+  const bucket = instance.summaryCache.begin(snapshot.progress);
+  try {
+    const contentId = await instance.contentId;
+    const result = await pipeline.run({
+      contentId,
+      title: snapshot.title,
+      progress: snapshot.progress,
+      paragraphs,
+    });
+    const hook = result.hooks[0];
+    instance.summaryCache.settle(bucket, hook ? { text: hook.text, source: result.source, bucket } : null);
+    // 额度打穿就停：继续预热只会把 429 连成一片，正式演示时反而一条可用的都没有
+    if (result.degrade === 'quota') instance.summaryCache.stop();
+  } catch {
+    instance.summaryCache.settle(bucket, null);
+  } finally {
+    instance.prewarming = false;
+  }
+}
+
 type GuardAttempt =
   | { ok: true }
   /** busy：已经有一扇窗在问，读者正在被问 */
@@ -418,11 +466,15 @@ async function openGuard(
     return { ok: false, reason: 'no-teaser' };
   }
 
+  // 预生成的总结：读到这里时这一个桶已经算好就直接用；没赶上就不传，小窗只显示原句
+  const summary = instance.summaryCache.get(snapshot.progress);
+
   let response: GuardOpenResponse | null = null;
   try {
     const raw: unknown = await chrome.runtime.sendMessage({
       type: MSG_GUARD_OPEN,
       teaser: teaser.text,
+      ...(summary ? { summary: labelGuardSummary(summary) } : {}),
       title: snapshot.title,
       ...(target ? { target } : {}),
       screen: screenHint(),
@@ -738,6 +790,8 @@ function mount(url: string): void {
     guardOpenAt: 0,
     lastPanelPingAt: 0,
     guardReason: 'idle',
+    summaryCache: createGuardSummaryCache(),
+    prewarming: false,
   };
 
   // 知乎正文异步渲染：初次判定合格就挂宿主，不合格等 reader 重试解析到合格再挂（1-3、1-9）
@@ -779,6 +833,8 @@ function mount(url: string): void {
       if (snapshot.eligible && !instance.host) instance.host = mountHost();
       if (instance.host && instance.tracker) instance.host.element.dataset.tracked = '1';
       if (instance.host && !instance.pet) attachPet(instance, instance.host);
+      // 进度一变就试着预热守护总结：去重、区间与额度上限都在 needs() 里判，这里不重复判
+      if (snapshot.eligible) void prewarmGuardSummary(instance);
     },
   });
   if (instance.reader.getSnapshot().eligible && !instance.host) {

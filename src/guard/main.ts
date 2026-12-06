@@ -14,6 +14,8 @@ const AUTO_CLOSE_MS = 20_000;
 const FOCUS_GRACE_MS = 2_600;
 const WATCH_INTERVAL_MS = 800;
 const TEASER_MAX_CHARS = 96;
+/** 总结上限 60：42 字文案 + ［演示］前缀，留足余量；超了截断而不是溢出 */
+const SUMMARY_MAX_CHARS = 60;
 const TITLE_MAX_CHARS = 20;
 
 const params = new URLSearchParams(window.location.search);
@@ -28,6 +30,7 @@ function intParam(name: string): number {
 const tabId = intParam('tab');
 const windowId = intParam('win');
 const teaser = (params.get('teaser') ?? '').trim();
+const summary = (params.get('summary') ?? '').trim();
 const title = (params.get('title') ?? '').trim();
 const openedAt = Date.now();
 
@@ -69,6 +72,7 @@ function truncate(text: string, max: number): string {
 
 const petImg = el<HTMLImageElement>('pet');
 const sourceEl = el('source');
+const summaryEl = el('summary');
 const teaserEl = el('teaser');
 const countdownEl = el('countdown');
 const backBtn = el<HTMLButtonElement>('back');
@@ -83,6 +87,12 @@ petImg.addEventListener('error', () => {
 petImg.src = chrome.runtime.getURL('assets/liukanshan/打招呼_4秒_320x320_20fps_透明.gif');
 
 sourceEl.textContent = title ? `《${truncate(title, TITLE_MAX_CHARS)}》` : '这篇文章';
+// 总结是增强项：预热到了就放在原句之上，没赶上就整行隐藏——退回「只给原句」的旧行为，
+// 绝不临场编一句。内容已由 background sanitize，这里只截断不改写。
+if (summary) {
+  summaryEl.textContent = truncate(summary, SUMMARY_MAX_CHARS);
+  summaryEl.hidden = false;
+}
 // 文案兜底只在参数缺失时出现：正常路径一定有正文原句（没有就不开窗）
 // 原句自己就带引号（对话、书名引文）时不再套一层，否则会出现「…。」」这样的双层括号
 const quoted = /[「」“”"]/.test(teaser);

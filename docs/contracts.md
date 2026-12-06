@@ -94,6 +94,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 > 修订：2026-12-01。`ok:true` 增加可选字段 `pet`；新增 `zhpet:debug-state` 与 `PetState`（定义在 `src/shared/types.ts`，避免 popup 为读一个状态把状态机打进包）。均为新增、可选，不改变既有字段语义。
 >
 > 修订：2026-12-03（离开守护）。新增 `ok:true` 可选字段 `guard: { shown: number; gaveUp: boolean }`（本页弹过几次、读者是否已点「忍痛离开」，调试面板读它验限流）。新增四条消息：`zhpet:guard-open`（content → background，`{teaser, title}`，只带一句原文与标题，正文段落不出页面；响应 `{ok:true,windowId}` 或 `{ok:false,reason:'no-tab'|'busy'|'create-failed'}`）、`zhpet:guard-returned` / `zhpet:guard-left`（守护小窗 → content，无载荷）、`zhpet:debug-guard`（popup → content，绕过单篇限流强制弹一次，响应 `{ok:true}` 或 `{ok:false,reason:'no-reader'|'no-teaser'|'send-failed'}`）。第二版补充（同一需求）：`GuardOpenRequest` 增可选字段 `target?: { url: string; newTab: boolean }`——读者点链接被按住时把目标地址带上，小窗「忍痛离开」直接按它跳转，不必再回 content 问一次；后台只接受 `http/https` 且长度 ≤2048 的地址，其余丢弃。`DebugGuardResponse.reason` 增 `'busy'`（已有一扇窗开着）。
+> 修订：2026-12-07（守护小窗生成总结）。`GuardOpenRequest` 增可选字段 `summary?: string`——阅读过程中按进度桶预生成的后文总结，`content` 侧直接取缓存、不临场调模型；缺省表示没预热到，小窗退回只显示原句。`background` 只做 `sanitize(100)` 后透传进小窗 URL，不做内容判断；原句 `teaser` 的逐字要求（R01）不变，总结不替代它。
+
 「background 无状态」的唯一例外：`chrome.storage.session` 的 `guardOpenWindow` 只记当前守护窗 id（SW 会被回收，内存记不住），业务判定与计数仍全在 content。
 > 修订：2026-12-01（T3-3）。新增 `ok:true` 可选字段 `hook`（最近一次引子的 `{text, source, cached}`，不含正文与锚点）与 content → background 消息 `zhpet:hook-request`（`{endpoint, action: 'tension'|'generate'|'rewrite', payload: OutboundPayload}`，响应 `{ok:true,data}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'}`）。background 只转发、不缓存。
 >

@@ -102,6 +102,7 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/content/leave-intent.ts` | 点链接时按住跳转：window 捕获阶段 + preventDefault，人留在原文 | 2026-12-03 第二版，见 §7 |
 | `src/shared/leave-target.ts` | 这次点击算不算离开：协议 / 同页 / 下载 / newTab 的纯判定 | R01、可单测 |
 | `src/shared/teaser.ts` | 小窗原句抽取：逐字、12–48 字、避开结论句与末两段 | R01 |
+| `src/content/guard-summary.ts` | 小窗生成总结的预生成缓存：按进度桶、每篇 ≤6 次、quota 即停 | R01、R06 |
 | `src/background/guard.ts` | 守护开窗：查重、定位、`chrome.windows.create`；窗口 id 存 session | E11 |
 | `src/guard/` | 守护小窗页（520×400、屏幕居中、知乎 modal 风格；返回文章 / 忍痛离开 / 20s 自动收起） | R02、§0.7 |
 | `tests/shared/teaser.test.ts`、`tests/content/leave-*.test.ts` | 原句抽取、限流判定、离开检测的单测 | 覆盖率门禁 |
