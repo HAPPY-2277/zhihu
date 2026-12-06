@@ -169,6 +169,59 @@ dd {
   gap: 8px;
 }
 
+/* 代理地址：单行输入 + 保存按钮，视觉沿用同一套知乎次按钮语言 */
+.proxy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.proxy-row input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--zh-border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--zh-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.proxy-row input::placeholder {
+  color: var(--zh-ink-3);
+}
+
+.proxy-row input:focus-visible {
+  outline: 2px solid #8ab8f5;
+  outline-offset: 1px;
+}
+
+.proxy-row button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--zh-border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--zh-ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.proxy-row button:hover {
+  border-color: var(--zh-ink-3);
+  color: var(--zh-ink);
+}
+
+.proxy-row button:focus-visible {
+  outline: 2px solid #8ab8f5;
+  outline-offset: 2px;
+}
+
 /* 按钮：知乎次按钮（白底 + #d3d3d3 描边 + 3px 圆角），按下态用知乎蓝 */
 .probe-actions button {
   display: flex;

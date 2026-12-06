@@ -80,7 +80,23 @@
         </p>
       </section>
 
-      <section class="demo" id="demo-panel">
+      <section class="probe" id="proxy-panel">
+    <h2>LLM 代理<span>引子与邻居共用</span></h2>
+    <div class="proxy-row">
+      <input
+        id="proxy-input"
+        type="url"
+        inputmode="url"
+        placeholder="https://127.0.0.1:8443"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="button" id="proxy-save">保存并测试</button>
+    </div>
+    <p id="proxy-result" class="hint">没配置时引子走本地模板，文案会标［演示］。</p>
+  </section>
+
+  <section class="demo" id="demo-panel">
         <h2>
           演示模式
           <span id="demo-badge" class="demo-badge" hidden>演示中 · 非真实行为</span>

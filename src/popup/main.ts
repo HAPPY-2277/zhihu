@@ -443,9 +443,73 @@ async function tryGuard(): Promise<void> {
 guardTryEl.addEventListener('click', () => void tryGuard());
 guardToggleEl.addEventListener('click', () => void toggleGuard());
 
+// ---------------------------------------------------------------------------
+// LLM 代理地址（2026-12-07 增量）
+//
+// 之前这个值只能从 DevTools 的 chrome.storage 里手写，是「邻居区一直空着 / 引子一直［演示］」
+// 最常见的卡点。放一个输入框 + 探活：不带 q 的 /neighbors 会返回 400，
+// 正好证明「请求到了服务端」且不消耗知乎搜索额度。
+// ---------------------------------------------------------------------------
+const proxyInput = document.getElementById('proxy-input') as HTMLInputElement | null;
+const proxySaveEl = document.getElementById('proxy-save');
+const proxyResultEl = document.getElementById('proxy-result');
+
+const PROXY_HINT_EMPTY = '没配置时引子走本地模板，文案会标［演示］。';
+
+function renderProxyHint(text: string): void {
+  if (proxyResultEl) proxyResultEl.textContent = text;
+}
+
+/** 不带 q 探活：400 = 服务收到了；200 也认（上游刚好放行空查询）；抛错 = 证书或网络不通 */
+async function probeProxy(endpoint: string): Promise<'ok' | 'unreachable'> {
+  try {
+    const response = await fetch(`${endpoint.replace(/\/+$/, '')}/neighbors`, { method: 'GET' });
+    return response.status === 400 || response.ok ? 'ok' : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+proxySaveEl?.addEventListener('click', () => {
+  void (async () => {
+    const raw = (proxyInput?.value ?? '').trim();
+    if (!raw) {
+      await patchSettings({ proxyEndpoint: undefined });
+      renderProxyHint(PROXY_HINT_EMPTY);
+      setMessage('已清空代理地址：引子回到本地模板。');
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      setMessage('地址不合法：要完整的 https 地址，例如 https://127.0.0.1:8443。');
+      return;
+    }
+    // 与 background 的白名单同口径：只收 https，http 会被判 bad-endpoint
+    if (parsed.protocol !== 'https:') {
+      setMessage('只接受 https：扩展侧的白名单只放 https 地址。');
+      return;
+    }
+    const endpoint = parsed.href.replace(/\/+$/, '');
+    await patchSettings({ proxyEndpoint: endpoint });
+    renderProxyHint('正在探活…');
+    const result = await probeProxy(endpoint);
+    if (result === 'ok') {
+      renderProxyHint('服务可达（探活未消耗额度）。引子会走真实模型，不再标［演示］。');
+      setMessage('已保存。回到知乎页再触发一次引子即可生效。');
+    } else {
+      renderProxyHint('连不上：确认代理在跑、证书已受信任，或地址端口是否正确。');
+      setMessage('地址已保存，但探活失败：这段时间引子仍会降级为模板。');
+    }
+  })();
+});
+
 void readSettings().then((settings) => {
   guardOn = settings.leaveGuard !== false;
   renderGuardToggle();
+  if (proxyInput) proxyInput.value = settings.proxyEndpoint ?? '';
+  renderProxyHint(settings.proxyEndpoint ? '已配置。点「保存并测试」可复验连通性。' : PROXY_HINT_EMPTY);
 });
 
 let busy = false;

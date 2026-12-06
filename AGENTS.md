@@ -114,7 +114,7 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/shared/content-id.ts` | contentId = SHA-256(去参 URL) 前 16 位 hex | 契约 §2.2 |
 | `src/shared/storage.ts` | 分 key 存储、批量 flush | E10 |
 | `src/dashboard/` | 足迹宇宙（React + Three.js） | E13 |
-| `src/popup/` | 状态面板 + 演示模式开关 | R06 |
+| `src/popup/` | 状态面板 + 代理地址配置与探活 + 演示模式开关 | R06 |
 | `assets/liukanshan/` | 六段 GIF | 只读，见 §9 |
 | `server/` | LLM 代理（Cloudflare Workers / Deno Deploy） | A2 |
 | `docs/` | 计划、评分、交付要求、API 文档、阶段留档 `acceptance/PX.md` 与证据 `evidence/PX/` | 本仓库唯一中文命名目录；留档要求见 §3 |
