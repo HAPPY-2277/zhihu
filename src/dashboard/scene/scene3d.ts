@@ -221,6 +221,12 @@ export function createScene3D(container: HTMLElement, callbacks: SceneCallbacks)
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.autoRotateSpeed = 0.22;
 
+  // 调试面板读相机方位角用（判断「拖不动」到底是没接收到事件还是被入场动画覆盖）。
+  // DEV 是编译期常量，产物里这段会被摇掉。
+  if (import.meta.env.DEV) {
+    (window as unknown as { __zhpetOrbit?: OrbitControls }).__zhpetOrbit = controls;
+  }
+
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloomPass = new UnrealBloomPass(
@@ -254,6 +260,11 @@ export function createScene3D(container: HTMLElement, callbacks: SceneCallbacks)
   let highlightId: string | null = null;
   let hoverId: string | null = null;
   let entryStartedAt = performance.now();
+  /**
+   * 用户一按下就把相机交还给他：入场那 1s 里每帧都在写 camera.position，
+   * 期间拖拽会被整段覆盖，手感就是「拖了完全不动」。
+   */
+  let userTookOver = false;
   let cameraDistance = 260;
   let disposed = false;
   let timeAcc = 0;
@@ -451,6 +462,12 @@ export function createScene3D(container: HTMLElement, callbacks: SceneCallbacks)
 
     entryStartedAt = performance.now();
     lastFrameAt = entryStartedAt;
+    userTookOver = false;
+
+    // 先把相机摆到入场起点：用户若在第一帧就拖，画面不会停在 (0,0,0)
+    camera.position.set(0, cameraDistance * 1.45, cameraDistance * 0.9);
+    controls.target.set(0, 0, 0);
+    camera.lookAt(0, 0, 0);
   }
 
   function setHighlight(contentId: string | null): void {
@@ -528,6 +545,12 @@ export function createScene3D(container: HTMLElement, callbacks: SceneCallbacks)
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
+  // OrbitControls 在 pointerdown 时派发 start；用它而不是自己监听 canvas，
+  // 才能覆盖触摸、双指等所有起手方式。
+  controls.addEventListener('start', () => {
+    userTookOver = true;
+  });
+
   const observer = new ResizeObserver(() => resize());
   observer.observe(container);
   resize();
@@ -592,15 +615,17 @@ export function createScene3D(container: HTMLElement, callbacks: SceneCallbacks)
     nebula.rotation.y = timeAcc * 0.004;
     (dust.material as THREE.ShaderMaterial).uniforms.uTime!.value = timeAcc;
 
-    // 相机：从高空俯冲到 45°，之后交给极慢自动环绕
+    // 相机：从高空俯冲到 45°，之后交给极慢自动环绕。
+    // userTookOver 后不再写相机，否则用户拖到一半会被入场动画拽回去。
     const camP = easeOutCubic((elapsed / CAMERA_MS) * 1);
-    if (camP < 1) {
+    if (!userTookOver && camP < 1) {
       controls.autoRotate = false;
       const y = THREE.MathUtils.lerp(cameraDistance * 1.45, cameraDistance * 0.62, camP);
       const z = THREE.MathUtils.lerp(cameraDistance * 0.9, cameraDistance * 1.02, camP);
       camera.position.set(0, y, z);
       camera.lookAt(0, 0, 0);
-    } else if (!controls.autoRotate) {
+    } else if (camP >= 1 && !controls.autoRotate) {
+      // 自动环绕等入场时间走完再开：正在被用户拖的时候叠加自转，手感会发飘
       controls.autoRotate = true;
     }
 

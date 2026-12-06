@@ -6,7 +6,8 @@ import { easeOutCubic, ENTRY_DURATION_MS, readSize, type SceneCallbacks, type Sc
  * 2D 降级渲染（T4-7）：同一份 SceneLayout，换成 Canvas 2D。
  *
  * 触发条件是 WebGL 不可用或上下文丢失（验收 4-8）；MUST NOT 白屏。
- * 数据、聚合、解读一律不动，连颜色都取同一套调色板，降级后只是少了透视与拖拽。
+ * 数据、聚合、解读一律不动，连颜色都取同一套调色板；降级后没有透视和旋转，
+ * 用「拖动平移 + 滚轮缩放」补回同一份可操作性。
  */
 
 interface DustPoint {
@@ -45,9 +46,36 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
   let entryStartedAt = performance.now();
   let disposed = false;
   let size = readSize(container);
+  /** 适配画布的基准缩放；zoom 是用户滚轮叠上去的倍数 */
+  let baseScale = 1;
+  let zoom = 1;
   let scale = 1;
+  /** 相对舞台中心的平移量（像素），拖拽改的就是它 */
+  let panX = 0;
+  let panY = 0;
   let offsetX = 0;
   let offsetY = 0;
+  let dragFrom: { x: number; y: number; panX: number; panY: number; moved: number } | null = null;
+  const MAX_PAN_RATIO = 0.35;
+  const MIN_ZOOM = 0.6;
+  const MAX_ZOOM = 3;
+  const DRAG_THRESHOLD = 6;
+
+  /** 把 zoom / pan 折算进 scale 与画布原点，绘制与命中测试都读这两个值 */
+  function syncView(): void {
+    scale = baseScale * zoom;
+    offsetX = size.width / 2 + panX;
+    offsetY = size.height / 2 + panY;
+  }
+
+  function clampPan(): void {
+    // 放大后视野里能容纳的偏移更小，除以 zoom 免得一拖就把星系整团推出画面
+    const reach = Math.max(1, zoom);
+    const maxX = (size.width * MAX_PAN_RATIO) / reach;
+    const maxY = (size.height * MAX_PAN_RATIO) / reach;
+    panX = Math.min(maxX, Math.max(-maxX, panX));
+    panY = Math.min(maxY, Math.max(-maxY, panY));
+  }
 
   function resize(): void {
     size = readSize(container);
@@ -58,7 +86,9 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
     canvas.style.height = `${size.height}px`;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const extent = Math.max(48, layout?.extent ?? 48);
-    scale = Math.min(size.width, size.height) / (2 * (extent + 22));
+    baseScale = Math.min(size.width, size.height) / (2 * (extent + 22));
+    clampPan();
+    syncView();
   }
 
   function toScreen(x: number, z: number): { x: number; y: number } {
@@ -143,8 +173,7 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
     }
     ctx.globalAlpha = 1;
 
-    offsetX = size.width / 2;
-    offsetY = size.height / 2;
+    syncView();
 
     if (!layout || layout.empty) return;
 
@@ -191,10 +220,28 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
     requestAnimationFrame(frame);
   }
 
+  const onPointerDown = (event: PointerEvent): void => {
+    if (!layout || layout.empty) return;
+    // 捕获指针：拖到画布外（包括面板上方）也继续跟手
+    canvas.setPointerCapture(event.pointerId);
+    dragFrom = { x: event.clientX, y: event.clientY, panX, panY, moved: 0 };
+    canvas.style.cursor = 'grabbing';
+  };
+
   const onPointerMove = (event: PointerEvent): void => {
+    if (dragFrom) {
+      const dx = event.clientX - dragFrom.x;
+      const dy = event.clientY - dragFrom.y;
+      dragFrom.moved = Math.max(dragFrom.moved, Math.hypot(dx, dy));
+      panX = dragFrom.panX + dx;
+      panY = dragFrom.panY + dy;
+      clampPan();
+      syncView();
+      return;
+    }
     const star = layout ? hitTest(layout, toWorld(event.clientX, event.clientY), 6 / scale) : null;
     const nextId = star?.contentId ?? null;
-    canvas.style.cursor = star ? 'pointer' : 'default';
+    canvas.style.cursor = star ? 'pointer' : 'grab';
     if (nextId !== hoverId) {
       hoverId = nextId;
       callbacks.onHover(star);
@@ -202,21 +249,58 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
   };
 
   const onPointerLeave = (): void => {
+    if (dragFrom) return;
     if (hoverId !== null) {
       hoverId = null;
       callbacks.onHover(null);
     }
   };
 
-  const onClick = (event: PointerEvent): void => {
+  const onPointerUp = (event: PointerEvent): void => {
     if (!layout) return;
+    if (dragFrom) {
+      const moved = dragFrom.moved;
+      dragFrom = null;
+      canvas.style.cursor = 'grab';
+      // 拖动过就不算点击，否则平移一次会顺手把星球选走
+      if (moved > DRAG_THRESHOLD) return;
+    }
     const star = hitTest(layout, toWorld(event.clientX, event.clientY), 6 / scale);
     if (star) callbacks.onSelect(star);
   };
 
+  /** 滚轮缩放钉住鼠标下的那个世界坐标，缩放后光标指的还是同一颗星 */
+  const onWheel = (event: WheelEvent): void => {
+    if (!layout || layout.empty) return;
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = event.clientX - rect.left;
+    const my = event.clientY - rect.top;
+    const worldX = (mx - offsetX) / scale;
+    const worldZ = (my - offsetY) / scale;
+    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * (event.deltaY > 0 ? 0.88 : 1.14)));
+    if (next === zoom) return;
+    zoom = next;
+    panX = mx - worldX * baseScale * zoom - size.width / 2;
+    panY = my - worldZ * baseScale * zoom - size.height / 2;
+    clampPan();
+    syncView();
+  };
+
+  /** 双击回到全局视角，缩太近或拖太远时的退路 */
+  const onDoubleClick = (): void => {
+    zoom = 1;
+    panX = 0;
+    panY = 0;
+    syncView();
+  };
+
+  canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
-  canvas.addEventListener('pointerup', onClick);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('dblclick', onDoubleClick);
 
   const observer = new ResizeObserver(() => resize());
   observer.observe(container);
@@ -232,9 +316,12 @@ export function createScene2D(container: HTMLElement, callbacks: SceneCallbacks)
     destroy() {
       disposed = true;
       observer.disconnect();
+      canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
-      canvas.removeEventListener('pointerup', onClick);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('dblclick', onDoubleClick);
       canvas.remove();
       layout = null;
     },
