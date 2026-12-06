@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1440px;overflow:hidden}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#070B12;color:#fff;
+    text-rendering:geometricPrecision}
+  .bg{position:absolute;inset:0;
+    background:
+      radial-gradient(620px 560px at 66% 30%, rgba(0,102,255,.20), transparent 64%),
+      radial-gradient(560px 520px at 84% 96%, rgba(0,72,196,.30), transparent 62%),
+      radial-gradient(760px 700px at 0% 0%, rgba(16,36,72,.55), transparent 68%),
+      linear-gradient(158deg,#0A1020,#070B14 50%,#05080F);}
+  .grid{position:absolute;inset:0;opacity:.4;
+    background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
+    background-size:64px 64px;
+    -webkit-mask-image:radial-gradient(ellipse 88% 74% at 40% 46%, #000 32%, transparent 92%);}
+  .vig{position:absolute;inset:0;box-shadow:inset 0 0 200px 40px rgba(0,0,0,.5)}
+
+  .content{position:absolute;left:84px;top:150px;width:900px}
+  .pill{display:inline-flex;align-items:center;gap:12px;height:44px;padding:0 20px;border-radius:22px;
+    border:1px solid rgba(80,150,255,.40);background:rgba(18,56,132,.28);
+    font-size:17px;letter-spacing:.4px;color:#9DC2FF}
+  .pill i{width:8px;height:8px;border-radius:50%;background:#3D9BFF;box-shadow:0 0 14px #3D9BFF}
+
+  h1{margin-top:38px;font-size:98px;line-height:1;font-weight:700;letter-spacing:4px}
+  .ul{width:180px;height:7px;border-radius:4px;background:linear-gradient(90deg,#3D9BFF,#0A56C8);margin-top:32px}
+
+  h2{margin-top:38px;font-size:46px;line-height:1.32;font-weight:400;letter-spacing:1px;color:#E8F0FF}
+  .bar{display:inline-block;position:relative;margin:0 5px;color:#fff;font-weight:700}
+  .bar::after{content:"";position:absolute;left:-3px;right:-3px;bottom:7px;height:14px;z-index:-1;
+    background:linear-gradient(90deg,rgba(30,123,255,.42),rgba(30,123,255,.12));border-radius:2px}
+
+  .desc{margin-top:30px;font-size:22px;line-height:1.86;color:#8EA1BD;letter-spacing:.4px}
+  .desc em{font-style:normal;color:#D9E7FC}
+
+  .pet{position:absolute;right:-22px;bottom:300px;width:560px;height:560px;
+    filter:drop-shadow(-30px 6px 80px rgba(0,30,96,.9)) drop-shadow(0 20px 36px rgba(0,0,0,.5))}
+  .pet img{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+  .shadow{position:absolute;right:-2px;bottom:302px;width:466px;height:58px;border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(0,8,26,.85), rgba(0,8,26,0) 70%);filter:blur(6px)}
+
+  .bubble{position:absolute;left:84px;top:648px;width:470px;
+    background:linear-gradient(158deg,#17253D,#0F1929);
+    border:1px solid rgba(96,150,240,.30);border-radius:22px;padding:26px 26px 24px;
+    box-shadow:0 28px 74px rgba(0,8,32,.7), inset 0 1px 0 rgba(255,255,255,.07)}
+  .bubble::before{content:"";position:absolute;right:-20px;bottom:52px;width:0;height:0;
+    border-top:14px solid transparent;border-bottom:14px solid transparent;
+    border-left:22px solid #101B2D}
+  .bubble .txt{font-size:26px;line-height:1.58;color:#E9F2FF;letter-spacing:.3px}
+  .bubble .txt b{color:#7FB6FF;font-weight:700}
+  .bubble .meta{margin-top:16px;font-size:15px;color:#5F7695;letter-spacing:.8px}
+
+  .stats{position:absolute;left:84px;bottom:148px;display:flex;flex-direction:column;gap:16px;
+    font-size:22px;color:#8296B4}
+  .stats span{display:flex;align-items:center;gap:12px}
+  .stats span::before{content:"";width:7px;height:7px;background:#2E8BFF;border-radius:1px}
+  .foot{position:absolute;left:84px;bottom:86px;font-size:16px;color:#516489;letter-spacing:1.2px}
+  .foot b{color:#7C8EAC;font-weight:400}
+  .glowline{position:absolute;left:84px;bottom:120px;width:600px;height:1px;
+    background:linear-gradient(90deg,rgba(70,140,255,.5),transparent)}
+</style>
+<div class="bg"></div><div class="grid"></div>
+
+<div class="content">
+  <div class="pill"><i></i>知乎黑客松 S3 · 赛道二</div>
+  <h1>看山伴读</h1>
+  <div class="ul"></div>
+  <h2>读到<span class="bar">37%</span>，<br>你关了页面。</h2>
+  <div class="desc">它读完后文，只取你还没读的那一小段——<br>
+    <em>只告诉你「有东西」，不告诉你「是什么」。</em></div>
+</div>
+
+<div class="bubble">
+  <div class="txt">哎，你这会儿走，<br>后面那段把前面的<br><b>结论</b>给推翻了。</div>
+  <div class="meta">刘看山 · 锚定原文 · 不剧透</div>
+</div>
+
+<div class="shadow"></div>
+<div class="pet"><img src="ks-greeting.png"></div>
+
+<div class="glowline"></div>
+<div class="stats">
+  <span>每篇最多 2 次</span>
+  <span>全局 30 分钟冷却</span>
+  <span>随时可以关</span>
+</div>
+<div class="foot"><b>CHROME MV3 扩展</b> · 长文读到 30%–70% 时探个头</div>
+<div class="vig"></div>
