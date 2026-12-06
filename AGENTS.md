@@ -117,6 +117,9 @@ MUST NOT 在当前阶段验收项未全绿时开始下一阶段，包括「先�
 | `src/popup/` | 状态面板 + 代理地址配置与探活 + 演示模式开关 | R06 |
 | `assets/liukanshan/` | 六段 GIF | 只读，见 §9 |
 | `server/` | LLM 代理（Cloudflare Workers / Deno Deploy） | A2 |
+| `server/oauth.ts` | 知乎 OAuth 联调：状态 / 授权 / 回调 / 五项用户接口；token 只存加密 cookie | 2026-12-07 增量，见 `server/README.md` |
+| `server/landing.ts` | 作品落地页 HTML（黑客松「可运行体验链接」入口，含 OAuth 卡片） | 同上 |
+| `tests/server/oauth.test.ts`、`worker.test.ts` | OAuth 路由与会话加解密、Worker 分发 | 单测覆盖 |
 | `docs/` | 计划、评分、交付要求、API 文档、阶段留档 `acceptance/PX.md` 与证据 `evidence/PX/` | 本仓库唯一中文命名目录；留档要求见 §3 |
 | `material/` | 官方素材包 | 只读 |
 

@@ -1,9 +1,11 @@
 # 代理服务（server/）
 
-最小 `/hook` 与 `/neighbors` 两个端点：
+最小 `/hook` 与 `/neighbors` 两个端点，外加 2026-12-07 新增的作品落地页与知乎 OAuth 联调端点：
 
+- `/`：作品落地页（黑客松「可运行体验链接」），含安装步骤、下载入口与 OAuth 卡片。
 - `/hook`：接收扩展出站的四字段载荷（`contentId / title / sessionId / paragraphs`），调用 OpenAI 兼容的 LLM，返回结构化草稿。
 - `/neighbors`：用帖子标题调知乎搜索开放接口，返回「知识图谱邻居」（只透出公开展示字段）。
+- `/api/oauth/status|start|run-all|logout`、`/auth/callback`：知乎 OAuth 联调（见下节），token 只放 AES-GCM 加密的 HttpOnly cookie。
 
 **密钥只在服务端环境变量里**，仓库与扩展产物中零命中。
 
@@ -54,6 +56,31 @@ npx netlify-cli deploy --prod --dir=netlify/static --site <site-id>
 失败：`{ "ok": false, "error": "bad-request | bad-json | empty-output | timeout | upstream | server-config" }`，
 状态码 400 / 502 / 504 / 500。
 
+## 作品落地页与知乎 OAuth（2026-12-07）
+
+线上 `netlify.toml` 的 `publish = "netlify/static"` 没有生效，函数用 `path: '/*'` 接管了全部路径（实测 `/`、`/index.html` 都是 404 JSON）。因此落地页由 `server/landing.ts` 直接返回 HTML，静态目录不作为入口。
+
+路由（`server/worker.ts` 分发）：
+
+| 路由 | 作用 |
+|---|---|
+| `GET /` | 作品落地页：安装三步、下载入口、OAuth 卡片 |
+| `GET /api/oauth/status` | 是否配置齐全、是否已登录、过期时间、五项接口清单 |
+| `GET /api/oauth/start` | 302 到 `openapi.zhihu.com/authorize`，下发 10 分钟有效的 `state` cookie |
+| `GET /auth/callback` | 用 `authorization_code` 换 token，取 `/user`，写加密会话后 302 回 `/?oauth=success` |
+| `POST /api/oauth/run-all` | 五项用户接口各取一条（收藏内容依赖第一条收藏夹的 `UrlToken`） |
+| `POST /api/oauth/logout` | 清会话 cookie |
+
+**边界（不能对外宣称生产安全）**：知乎回调实测不回传 `state`，没有 PKCE / scope / refresh token / 撤销；`/user` 无正式 schema。页面与日志都按「仅适合临时联调」表述。token 只存 AES-GCM 加密的 HttpOnly cookie，1 小时过期，不落库、不进日志。
+
+部署步骤（Netlify 站点 `zhpet-hook-proxy`）：
+
+1. 站点 **Site configuration → Environment variables** 里加 `ZHIHU_OAUTH_APP_ID`（`1651`）、`ZHIHU_OAUTH_APP_KEY`（Secret）、`ZHIHU_OAUTH_REDIRECT_URI`、`OAUTH_SESSION_SECRET`（Secret，`openssl rand -hex 32`）。`ZHIHU_ACCESS_SECRET` 已有则复用。
+2. 回调地址填 `https://zhpet-hook-proxy.netlify.app/auth/callback`，两边必须完全一致；同时登记到知乎开放平台应用后台。
+3. 重新部署后验证：`curl -s https://zhpet-hook-proxy.netlify.app/api/oauth/status` 应返回 `configured:true`；浏览器打开根路径点「用知乎登录」，**最终授权确认必须本人点击**。
+
+未完成第 1、2 步时，落地页会显示「服务端还没配置 OAuth 凭证（缺：…）」，`/api/oauth/start` 返回 503，不会把评委送去一个注定失败的授权页。
+
 **服务端不补 `contentId / progressBucket / anchor`**：这三个字段由扩展侧用本地窗口确定性填上，
 保证锚点一定能在原文里逐字定位（R01 的门禁在 `src/shared/deterministic.ts`，不在 prompt）。
 
@@ -66,8 +93,14 @@ npx netlify-cli deploy --prod --dir=netlify/static --site <site-id>
 | `LLM_BASE_URL` | 否 | 默认 `https://api.deepseek.com`；用知乎直答时填 `https://developer.zhihu.com/v1` |
 | `LLM_TIMEOUT_MS` | 否 | 默认 2000，上限 3800（普通动作仍应短于客户端 2.5s 预算；`oneshot` 固定 3600） |
 | `ALLOWED_ORIGIN` | 否 | CORS 允许源，默认 `*` |
-| `ZHIHU_ACCESS_SECRET` | 邻居接口必填 | 知乎搜索开放接口的 access secret；只存部署平台环境变量 |
-| `ZHIHU_API_BASE` | 否 | 默认 `https://developer.zhihu.com/api/v1/content/zhihu_search` |
+| `ZHIHU_ACCESS_SECRET` | 邻居接口与 OAuth 必填 | 知乎开放平台 access secret；搜索接口与用户接口共用，只存部署平台环境变量 |
+| `ZHIHU_API_BASE` | 否 | 默认 `https://developer.zhihu.com/api/v1/content/zhihu_search`（邻居接口的完整搜索地址） |
+| `ZHIHU_USER_API_BASE` | 否 | 默认 `https://developer.zhihu.com`；**用户接口的域名根**，不要填成上面那个完整搜索地址 |
+| `ZHIHU_OAUTH_APP_ID` | OAuth 必填 | 应用 id（可公开），当前 `1651` |
+| `ZHIHU_OAUTH_APP_KEY` | OAuth 必填 | 应用密钥；只存部署平台 Secret，禁止进仓库 / 日志 / 前端 |
+| `ZHIHU_OAUTH_REDIRECT_URI` | OAuth 必填 | 必须是公网 https 且以 `/auth/callback` 结尾；本地地址会被服务端直接拒绝 |
+| `OAUTH_SESSION_SECRET` | OAuth 必填 | 会话 cookie 的 AES-GCM 密钥来源，随机 32 字节以上 |
+| `RELEASE_URL` | 否 | 落地页「下载扩展包」按钮指向的公开地址，默认仓库 releases 页 |
 
 日志每行只含 `requestId / action / ms / status / tokens / model / error`；邻居接口只记 `status / count / ms / error`，不含任何正文、标题或 Query。
 
