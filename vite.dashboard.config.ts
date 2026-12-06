@@ -15,6 +15,8 @@ export default defineConfig({
       input: {
         dashboard: 'src/dashboard/index.html',
         popup: 'src/popup/index.html',
+        // 离开守护小窗：独立 popup 窗口的入口页（2026-12-03 增量）
+        guard: 'src/guard/index.html',
       },
     },
   },

@@ -93,6 +93,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 
 > 修订：2026-12-01。`ok:true` 增加可选字段 `pet`；新增 `zhpet:debug-state` 与 `PetState`（定义在 `src/shared/types.ts`，避免 popup 为读一个状态把状态机打进包）。均为新增、可选，不改变既有字段语义。
 >
+> 修订：2026-12-03（离开守护）。新增 `ok:true` 可选字段 `guard: { shown: number; gaveUp: boolean }`（本页弹过几次、读者是否已点「忍痛离开」，调试面板读它验限流）。新增四条消息：`zhpet:guard-open`（content → background，`{teaser, title}`，只带一句原文与标题，正文段落不出页面；响应 `{ok:true,windowId}` 或 `{ok:false,reason:'no-tab'|'busy'|'create-failed'}`）、`zhpet:guard-returned` / `zhpet:guard-left`（守护小窗 → content，无载荷）、`zhpet:debug-guard`（popup → content，绕过单篇限流强制弹一次，响应 `{ok:true}` 或 `{ok:false,reason:'no-reader'|'no-teaser'|'send-failed'}`）。第二版补充（同一需求）：`GuardOpenRequest` 增可选字段 `target?: { url: string; newTab: boolean }`——读者点链接被按住时把目标地址带上，小窗「忍痛离开」直接按它跳转，不必再回 content 问一次；后台只接受 `http/https` 且长度 ≤2048 的地址，其余丢弃。`DebugGuardResponse.reason` 增 `'busy'`（已有一扇窗开着）。
+「background 无状态」的唯一例外：`chrome.storage.session` 的 `guardOpenWindow` 只记当前守护窗 id（SW 会被回收，内存记不住），业务判定与计数仍全在 content。
 > 修订：2026-12-01（T3-3）。新增 `ok:true` 可选字段 `hook`（最近一次引子的 `{text, source, cached}`，不含正文与锚点）与 content → background 消息 `zhpet:hook-request`（`{endpoint, action: 'tension'|'generate'|'rewrite', payload: OutboundPayload}`，响应 `{ok:true,data}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'}`）。background 只转发、不缓存。
 >
 > 修订：2026-12-02（P4）。新增 dashboard → background 消息 `zhpet:neighbor-request`：请求 `{endpoint, query, count?}`，响应 `{ok:true,items:NeighborItem[]}` 或 `{ok:false,reason:'bad-endpoint'|'timeout'|'http'|'network'|'empty'}`；`NeighborItem = {title,url,excerpt,votes,comments,author}`。background 转发到 `{endpoint}/neighbors`，只收知乎站内 https 链接，不缓存、不落盘。dashboard 不直接 fetch 代理，理由与 content 相同（统一超时与 endpoint 白名单口径）。
@@ -186,6 +188,8 @@ v0.1 的用途：11:00 骨架合流后，A 按 §1.4 写 popup/消息侧，B 按
 `Settings` 覆盖：演示模式、桌宠开关、告知卡已读、契约版本，以及可选的桌宠位置。
 
 > 修订：2026-12-01。`Settings` 增加可选字段 `petPosition?: { right: number; bottom: number }`（距视口右/下 px，拖动松手时写，缺省回落右下角 `{24,96}`）。属新增可选字段，向后兼容；不另开 key，遵守 E10「一个逻辑集合一个 key」。
+>
+> 修订：2026-12-03（离开守护）。`Settings` 再增可选字段 `leaveGuard?: boolean`（读者切走时是否弹守护小窗，缺省视为 `true`，旧配置无此字段按开启处理；面板可一键关）。
 >
 > 修订：2026-12-01（T3-3）。`Settings` 再增可选字段 `proxyEndpoint?: string`（自建代理基址，只放地址不放任何密钥）。缺省表示未部署 → content 走本地 mock provider，不发起网络请求；配置后走 `background/proxy.ts` 转发。`sessionId` 沿用既有 key，首次安装生成 UUID v4。
 >
