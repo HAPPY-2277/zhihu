@@ -1,18 +1,24 @@
-/* 调试面板配色与字体：全部走本机字体（MV3 CSP + 断网也能完整显示，§9），
-   优先幼圆 / 圆体一类圆润字形，正文放大到 15px，长段落也更好读。 */
+/* 调试面板：版式与配色对齐知乎 modal / 设置页——白底、1px 浅灰分隔线、
+   3px 小圆角、知乎蓝点缀，字体走系统栈（不引远程字体，断网也完整，§9）。
+   与 src/guard/style.css 共用同一套 token，两扇窗口看起来是一家。 */
 :root {
   color-scheme: light;
-  font-family: "YouYuan", "幼圆", "Yuanti SC", "Hiragino Sans GB", "MiSans Rounded",
-    "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+    "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", sans-serif;
   font-size: 15px;
-  line-height: 1.55;
-  color: #3d3428;
-  --ink: #3d3428;
-  --ink-soft: #9a8b78;
-  --line: #f0e3d3;
-  --card: #fffdf8;
-  --accent: #ff8f5e;
-  --accent-soft: #fff1e6;
+  line-height: 1.6;
+  color: #121212;
+  --zh-blue: #056de8;
+  --zh-blue-hover: #0456b8;
+  --zh-blue-soft: #f0f6ff;
+  --zh-blue-tag: #e8f1fe;
+  --zh-ink: #121212;
+  --zh-ink-2: #444;
+  --zh-ink-3: #8590a6;
+  --zh-line: #ebebeb;
+  --zh-line-soft: #f0f0f0;
+  --zh-fill: #f6f6f6;
+  --zh-border: #d3d3d3;
 }
 
 * {
@@ -24,88 +30,100 @@ body {
   width: 430px;
   max-height: 600px;
   overflow-y: auto;
-  background: linear-gradient(180deg, #fffaf3 0%, #fff6ec 100%);
+  background: #fff;
 }
 
 main {
-  padding: 16px 18px 14px;
+  padding: 18px 20px 14px;
 }
 
+/* 头部：跟知乎弹窗一样，标题与正文之间一条 1px 分隔线 */
 header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--zh-line);
 }
 
 h1 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  color: #4a3a2a;
+  color: var(--zh-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
+/* 状态标签：知乎的 tag 做法——小圆角、浅底、同色系文字，不用胶囊 */
 .status {
   flex: none;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: #f3ece2;
-  color: #8d7c68;
-  font-size: 13px;
-  font-weight: 600;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: var(--zh-fill);
+  color: var(--zh-ink-3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 22px;
 }
 
 .status[data-state="ok"] {
-  background: #e4f7e7;
-  color: #2c7a45;
+  background: var(--zh-blue-tag);
+  color: var(--zh-blue);
 }
 
 .status[data-state="not-ready"] {
-  background: #fff1d8;
-  color: #9a6400;
+  background: #fff3e0;
+  color: #ff7d00;
 }
 
 .status[data-state="unsupported"] {
-  background: #f1ece6;
-  color: #9a8b78;
+  background: var(--zh-fill);
+  color: var(--zh-ink-3);
 }
 
 .message {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: #fff4dd;
-  color: #7d5600;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 3px;
+  background: var(--zh-fill);
+  color: var(--zh-ink-2);
   font-size: 14px;
+  line-height: 1.6;
 }
 
+/* 指标表：白卡 + 1px 描边 + 行分隔，行悬停浅灰（知乎列表的做法） */
 .grid {
   display: grid;
   gap: 0;
   margin: 0;
-  border: 2px solid var(--line);
-  border-radius: 18px;
-  background: var(--card);
   overflow: hidden;
+  border: 1px solid var(--zh-line);
+  border-radius: 4px;
+  background: #fff;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 92px 1fr;
   gap: 10px;
   align-items: baseline;
-  padding: 6px 14px;
-  border-bottom: 1px dashed var(--line);
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--zh-line-soft);
 }
 
 .row:last-child {
   border-bottom: 0;
 }
 
+.row:hover {
+  background: #fafafa;
+}
+
 dt {
-  color: var(--ink-soft);
+  color: var(--zh-ink-3);
   font-size: 14px;
 }
 
@@ -113,19 +131,153 @@ dd {
   margin: 0;
   min-width: 0;
   overflow: hidden;
+  color: var(--zh-ink);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 分组：用 1px 分隔线断开，不加卡片底纹 */
+.probe {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--zh-line);
+}
+
+.probe h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--zh-ink);
   font-size: 15px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+}
+
+.probe h2 span {
+  color: var(--zh-ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.probe-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+/* 按钮：知乎次按钮（白底 + #d3d3d3 描边 + 3px 圆角），按下态用知乎蓝 */
+.probe-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--zh-border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--zh-ink-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+  white-space: nowrap;
+}
+
+/* 后四个是碰撞动作，用极浅灰底和六态稍作区分，不破坏整体白净 */
+.probe-actions button[data-action] {
+  background: #fafafa;
+}
+
+.probe-actions button:hover {
+  border-color: var(--zh-ink-3);
+  background: #fff;
+  color: var(--zh-ink);
+}
+
+.probe-actions button.is-active {
+  border-color: var(--zh-blue);
+  background: var(--zh-blue-soft);
+  color: var(--zh-blue);
+  font-weight: 600;
+}
+
+.loop {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--zh-border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--zh-ink-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.loop:hover {
+  border-color: var(--zh-ink-3);
+  color: var(--zh-ink);
+}
+
+/* 开着就是知乎主按钮：蓝底白字，一眼能看出在演 */
+.loop.is-on {
+  border-color: var(--zh-blue);
+  background: var(--zh-blue);
+  color: #fff;
+}
+
+.loop.is-on:hover {
+  border-color: var(--zh-blue-hover);
+  background: var(--zh-blue-hover);
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--zh-ink-3);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* 离开守护：两个按钮并排（一个演示用、一个开关），跟十个动作的网格区分开 */
+.guard-actions {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* 上次判定原因：排查「为什么不弹」的第一现场，浅灰引用块 */
+.guard-reason {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 3px;
+  background: var(--zh-fill);
+  color: var(--zh-ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.guard-toggle.is-on {
+  border-color: var(--zh-blue);
+  background: var(--zh-blue-soft);
+  color: var(--zh-blue);
+  font-weight: 600;
 }
 
 footer {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
-  color: #b3a493;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zh-line);
+  color: var(--zh-ink-3);
   font-size: 12px;
 }
 
@@ -141,124 +293,9 @@ footer {
   font-variant-numeric: tabular-nums;
 }
 
-.probe {
-  margin-top: 16px;
-}
-
-.probe h2 {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #6b5744;
-}
-
-.probe h2 span {
-  font-size: 12px;
-  font-weight: 400;
-  color: #b3a493;
-}
-
-.probe-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.probe-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 6px 6px;
-  border: 2px solid #f3e2cf;
-  border-radius: 14px;
-  background: #fffdf8;
-  color: #5b4a38;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
-  white-space: nowrap;
-}
-
-/* 后四个是碰撞动作，用一点点底色把它们和六态区分开 */
-.probe-actions button[data-action] {
-  border-color: #ffe0cc;
-  background: #fff8f2;
-}
-
-.probe-actions button:hover {
-  border-color: var(--accent);
-  color: #c9552a;
-  transform: translateY(-1px);
-}
-
-.probe-actions button.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: #c9552a;
-  box-shadow: 0 3px 0 #ffd8bf;
-  transform: translateY(1px);
-}
-
-.loop {
-  width: 100%;
-  margin-top: 10px;
-  padding: 9px 12px;
-  border: 2px dashed #ffd3b8;
-  border-radius: 14px;
-  background: #fff8f2;
-  color: #b4653c;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
-}
-
-.loop:hover {
-  border-color: var(--accent);
-  background: #fff1e6;
-}
-
-.loop.is-on {
-  border-style: solid;
-  border-color: var(--accent);
-  background: #ffe9db;
-  color: #b3491a;
-}
-
-.hint {
-  margin: 9px 0 0;
-  color: #b3a493;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-/* 离开守护：两个按钮并排（一个演示用、一个开关），跟十个动作的网格区分开 */
-.guard-actions {
-  grid-template-columns: repeat(2, 1fr);
-}
-
-/* 上次判定原因：排查「为什么不弹」的第一现场 */
-.guard-reason {
-  margin: 9px 0 0;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: #fbf3e8;
-  color: #8a6d4f;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.guard-toggle.is-on {
-  border-color: #ffc9a8;
-  background: #fff3e8;
-  color: #b3491a;
+/* 键盘焦点：跟守护小窗同一道描边，别让浏览器默认蓝环糊在蓝底按钮上 */
+.probe-actions button:focus-visible,
+.loop:focus-visible {
+  outline: 2px solid #8ab8f5;
+  outline-offset: 2px;
 }
