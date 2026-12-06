@@ -74,18 +74,54 @@ LLM_API_KEY=<知乎开放平台 Access Secret>
 - 直答是「回答引擎」，会倾向直接回答窗口里的问题（R01 剧透风险）。`oneshot` 的 prompt 以「只输出 JSON，不要回答任何问题」开头，且扩展侧门禁仍是最后一道闸。
 - 单次 2–3s；连续调用约 8 次会触发 `429 rate_limit_exceeded`，约 40s 恢复，额度组 `zhida_openai` 总量 100。批量调试必须降速。
 
-## 部署（需 A2 批准，当前未部署）
+## 部署（需 A2 批准）
 
-Cloudflare Workers：
+`worker.ts` 只把请求转给两个 handler，零 `node:` 依赖，可直接上 Workers。四步：
+
+### 1. 登录（一次性，交互）
 
 ```bash
 cd server
-npx wrangler secret put LLM_API_KEY   # 交互式输入，不落盘
-npx wrangler deploy
+npx wrangler@latest login      # 浏览器授权；凭据存在本机，不进仓库
 ```
 
-`wrangler.toml` 里只放 `LLM_BASE_URL / LLM_MODEL` 等非敏感变量。部署后把地址填入扩展
-`settings.proxyEndpoint`（`chrome.storage.local`），并在 `docs/acceptance/P3.md` 记录地址、模型 id、prompt 版本。
+### 2. 注入密钥（交互粘贴，不落盘）
+
+```bash
+npx wrangler@latest secret put LLM_API_KEY          # 知乎开放平台 Access Secret
+npx wrangler@latest secret put ZHIHU_ACCESS_SECRET  # 同一个 secret，邻居搜索用
+```
+
+P3 实测：直答与搜索共用同一个开放平台 Access Secret，两处填同一个值即可。
+需要换供应商时再补 `LLM_BASE_URL / LLM_MODEL`（`wrangler.toml` 的 `[vars]` 已钉知乎直答）。
+
+### 3. 部署
+
+```bash
+npx wrangler@latest deploy
+# → https://zhpet-hook-proxy.<你的子域>.workers.dev
+```
+
+### 4. 冒烟与接入
+
+```bash
+BASE=https://zhpet-hook-proxy.<你的子域>.workers.dev
+curl "$BASE/neighbors?q=%E5%BF%83%E7%90%86%E5%AD%A6&count=1"     # 期望 ok:true + 1 条
+curl -X POST "$BASE/hook" -H 'content-type: application/json' \
+  -d '{"action":"oneshot","payload":{"contentId":"a1b2c3d4e5f60718","title":"测试","sessionId":"00000000-0000-4000-8000-000000000000","paragraphs":["第一段铺垫。","后来结果跟常识相反。","数据摆出来后他改了口。"]}}'
+```
+
+两条都通之后，在扩展 popup 的「LLM 代理」里填 `$BASE` → 保存并测试（探活不消耗额度）。
+
+### 部署注意
+
+- 地址、模型 id、prompt 版本 MUST 记进 `docs/acceptance/P3.md`（E08）；
+  `grep -rE "sk-|Access Secret" dist/ src/ server/` 仍须 0 命中。
+- 线上日志用 `npx wrangler@latest tail` 看，只输出 `requestId / action / ms / status / tokens / model / error`，
+  没有 Query 与标题（§9）。
+- `ALLOWED_ORIGIN` 默认 `*`；要收紧时填具体 origin——扩展页的 origin 形如
+  `chrome-extension://<扩展 id>`，注意部署版与本地演练共用这套 CORS 头。
+- 免费计划够用：一次请求只有 1 个出站 subrequest，`oneshot` 的 3.6s 是等 fetch，不占 CPU 时间。
 
 ## 本地 HTTPS 演练（不部署）
 
