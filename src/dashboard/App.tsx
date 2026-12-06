@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
+import kanshanAvatar from './assets/kanshan-avatar.png';
 import { aggregateDay, isEmptyAggregate, type DayAggregate } from '../shared/footprint';
 import type { NeighborItem } from '../shared/messages';
 import type { FootprintDay } from '../shared/types';
 import { clearAllLocalData, clearDemo, loadDashboardData, seedDemo, bytesInUse, type DashboardData } from './data';
+import DebugPanel, { type DashboardSnapshot } from './debug-panel';
 import { formatDwell, formatPercent, shortDate, weekdayOf } from './format';
 import { interpretDay, RHYTHM_LABEL, type Interpretation } from './interpret';
 import { fetchNeighbors, NEIGHBOR_FAIL_TEXT, type NeighborFailReason } from './neighbors';
@@ -34,6 +36,11 @@ interface DashboardDebug {
   /** 清空全部本地数据（T5-6）；验收脚本用它拿清空后的字节数 */
   clearAll(): Promise<{ removed: number; bytes: number }>;
   bytes(): Promise<number>;
+  /** 调试面板的只读快照（不新增数据通路，字段都来自页面已有状态） */
+  snapshot(): DashboardSnapshot;
+  /** 调试面板切数据源，等价于顶栏按钮 */
+  reload(source: 'real' | 'demo'): Promise<void>;
+  clearDemo(): Promise<void>;
 }
 
 declare global {
@@ -43,6 +50,16 @@ declare global {
 }
 
 const EMPTY_DAY = (date: string): FootprintDay => ({ date, sessions: [] });
+
+/** KPI 用短口径：分钟优先，超过 3 小时才切小时，保证一格放得下 */
+function formatDwellShort(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes <= 0) return '0 分';
+  if (minutes < 180) return `${minutes} 分`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest > 0 ? `${hours}h${rest}m` : `${hours}h`;
+}
 
 function clockOf(ts: number): string {
   return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -126,6 +143,10 @@ export default function App(): React.ReactElement {
   const [toast, setToast] = useState<string | null>(null);
   /** 清空全部数据的两步确认（T5-6）：第一次点只是「上膛」，4s 内再点一次才真清 */
   const [clearArmed, setClearArmed] = useState(false);
+  /** 调试面板：`?debug=1` 直接展开，或 Ctrl+Shift+D 随时开关 */
+  const [debugOpen, setDebugOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('debug') === '1',
+  );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const onHover = useCallback((star: LayoutStar | null) => setHover(star), []);
@@ -163,6 +184,38 @@ export default function App(): React.ReactElement {
   const empty = isEmptyAggregate(aggregate);
   const interpretation = useMemo<Interpretation>(() => interpretDay(aggregate), [aggregate]);
   const layout = useMemo<SceneLayout>(() => buildLayout(aggregate), [aggregate]);
+
+  // 左栏两张图都由当日 sessions 现算，不进 shared 契约，也不影响星图
+  const hours = useMemo<number[]>(() => {
+    const buckets = Array.from({ length: 24 }, () => 0);
+    for (const session of day.sessions) {
+      const hour = new Date(session.startTs).getHours();
+      buckets[hour] = (buckets[hour] ?? 0) + session.dwellMs;
+    }
+    return buckets;
+  }, [day]);
+
+  const hourMax = useMemo(() => Math.max(0, ...hours), [hours]);
+  const peakHour = useMemo(() => {
+    if (hourMax <= 0) return null;
+    return hours.indexOf(hourMax);
+  }, [hours, hourMax]);
+
+  const sectionShares = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const session of day.sessions) {
+      totals.set(session.section, (totals.get(session.section) ?? 0) + session.dwellMs);
+    }
+    const entries = [...totals.entries()]
+      .map(([section, dwellMs]) => ({ section, dwellMs }))
+      .sort((a, b) => b.dwellMs - a.dwellMs);
+    const sum = entries.reduce((acc, item) => acc + item.dwellMs, 0);
+    if (sum <= 0) return [];
+    const top = entries.slice(0, 4);
+    const restDwell = entries.slice(4).reduce((acc, item) => acc + item.dwellMs, 0);
+    const list = restDwell > 0 ? [...top, { section: '其他', dwellMs: restDwell }] : top;
+    return list.map((item) => ({ ...item, pct: item.dwellMs / sum }));
+  }, [day]);
 
   const selectedStar = useMemo(
     () => (selectedId ? layout.stars.find((star) => star.contentId === selectedId) ?? null : null),
@@ -256,8 +309,19 @@ export default function App(): React.ReactElement {
   }, [clearArmed]);
 
   useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        setDebugOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
     window.__zhpetDash = {
-      readyAt: 0,
+      readyAt: window.__zhpetDash?.readyAt ?? 0,
       renderer: kind,
       source,
       stars: layout.stars.length,
@@ -267,8 +331,39 @@ export default function App(): React.ReactElement {
       seed: handleSeed,
       clearAll: runClearAll,
       bytes: bytesInUse,
+      snapshot: () => ({
+        renderer: kind,
+        webgl: webglAvailable,
+        source,
+        preview: data?.preview ?? false,
+        demoAvailable: data?.demoAvailable ?? false,
+        date: selectedDate,
+        stars: layout.stars.length,
+        firstStar: layout.stars[0]?.contentId ?? null,
+        selectedId,
+        dwellMs: aggregate.totalDwellMs,
+        avgProgress: aggregate.avgProgress,
+        sessions: aggregate.sessionCount,
+        readyAt: window.__zhpetDash?.readyAt ?? 0,
+        proxy: data?.proxyEndpoint ?? null,
+      }),
+      reload,
+      clearDemo: handleClearDemo,
     };
-  }, [kind, source, layout, handleSeed, runClearAll]);
+  }, [
+    kind,
+    source,
+    layout,
+    selectedDate,
+    selectedId,
+    data,
+    aggregate,
+    webglAvailable,
+    handleSeed,
+    handleClearDemo,
+    reload,
+    runClearAll,
+  ]);
 
   useEffect(() => {
     if (!toast) return;
@@ -285,7 +380,7 @@ export default function App(): React.ReactElement {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
-            山
+            <img src={kanshanAvatar} alt="" />
           </span>
           <div>
             <h1>足迹宇宙</h1>
@@ -355,6 +450,16 @@ export default function App(): React.ReactElement {
 
           <button
             type="button"
+            className={`btn ${debugOpen ? 'btn-primary' : 'btn-ghost'}`}
+            id="toggle-debug"
+            onClick={() => setDebugOpen((prev) => !prev)}
+            title="调试面板（Ctrl+Shift+D）"
+          >
+            调试
+          </button>
+
+          <button
+            type="button"
             className={`btn ${clearArmed ? 'btn-danger' : 'btn-ghost'}`}
             id="clear-all"
             disabled={busy}
@@ -371,7 +476,7 @@ export default function App(): React.ReactElement {
       <main className="layout">
         <aside className="panel panel-left">
           <section className="block portrait-block">
-            <h2>今日画像</h2>
+            <h2><span className="block-no">01</span>今日星象</h2>
             <p className="portrait" id="portrait">
               {interpretation.portrait}
             </p>
@@ -379,50 +484,62 @@ export default function App(): React.ReactElement {
           </section>
 
           <section className="block">
-            <h2>三条洞察</h2>
-            {interpretation.insights.length > 0 ? (
-              <ol className="insights" id="insights">
-                {interpretation.insights.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ol>
-            ) : (
-              <p className="muted">还没有可说的数字。读完一篇长文再回来。</p>
-            )}
+            <h2><span className="block-no">02</span>今夜停留分布</h2>
+            <p className="block-sub">
+              {peakHour === null ? '还没有可画的时段' : `${peakHour} 时最亮 · 共 ${formatDwell(aggregate.totalDwellMs)}`}
+            </p>
+            {/* key 跟着日期走：换一天就重挂载，柱子的入场动画才会重播 */}
+            <div className="hour-chart" id="hour-chart" key={`hours-${selectedDate}`} role="img" aria-label="按小时统计的停留时长">
+              {hours.map((value, hour) => (
+                <span key={hour} className="hour-col" title={`${hour} 时 · ${formatDwell(value)}`}>
+                  <i
+                    className={hour === peakHour ? 'is-peak' : ''}
+                    style={{
+                      height: hourMax > 0 && value > 0 ? `${Math.max(6, (value / hourMax) * 100)}%` : '0%',
+                      animationDelay: `${hour * 14}ms`,
+                    }}
+                  />
+                </span>
+              ))}
+            </div>
+            <div className="hour-axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+            <p className="muted tiny">按时段叠停留时长；一篇跨小时的按开始时间归档。</p>
           </section>
 
           <section className="block">
-            <h2>今日数字</h2>
-            <dl className="stats">
-              <div>
-                <dt>停留</dt>
-                <dd>{formatDwell(aggregate.totalDwellMs)}</dd>
-              </div>
-              <div>
-                <dt>星球</dt>
-                <dd>{aggregate.sessionCount} 颗</dd>
-              </div>
-              <div>
-                <dt>平均完读</dt>
-                <dd>{formatPercent(aggregate.avgProgress)}</dd>
-              </div>
-              <div>
-                <dt>主星系</dt>
-                <dd>{aggregate.topSections[0]?.section ?? '—'}</dd>
-              </div>
-            </dl>
+            <h2><span className="block-no">03</span>星系构成</h2>
+            <div className="kpi-row" id="day-kpi">
+              <span><em>停留</em><b>{formatDwellShort(aggregate.totalDwellMs)}</b></span>
+              <span><em>星球</em><b>{aggregate.sessionCount}</b></span>
+              <span><em>平均完读</em><b>{formatPercent(aggregate.avgProgress)}</b></span>
+            </div>
+            <div className="section-bars" id="section-bars" key={`sections-${selectedDate}`}>
+              {sectionShares.map((item, index) => (
+                <div className="sec-row" key={item.section}>
+                  <span className="sec-name">{item.section}</span>
+                  <span className="sec-track">
+                    <i style={{ width: `${item.pct * 100}%`, animationDelay: `${index * 70}ms` }} />
+                  </span>
+                  <em>{Math.round(item.pct * 100)}%</em>
+                </div>
+              ))}
+              {sectionShares.length === 0 ? <p className="muted tiny">今天还没有分区数据。</p> : null}
+            </div>
           </section>
 
           <section className="block">
-            <h2>阅读节奏</h2>
-            <div className="rhythm" id="rhythm">
-              {(['immersive', 'steady', 'skimming'] as const).map((band) => {
+            <h2><span className="block-no">04</span>阅读节奏</h2>
+            <div className="rhythm" id="rhythm" key={`rhythm-${selectedDate}`}>
+              {(['immersive', 'steady', 'skimming'] as const).map((band, index) => {
                 const count = aggregate.rhythm[band];
                 return (
                   <div className="rhythm-row" key={band}>
                     <span className="rhythm-label">{RHYTHM_LABEL[band]}</span>
                     <span className="rhythm-track">
-                      <span className="rhythm-fill" style={{ width: `${(count / rhythmTotal) * 100}%` }} />
+                      <span
+                        className="rhythm-fill"
+                        style={{ width: `${(count / rhythmTotal) * 100}%`, animationDelay: `${index * 90}ms` }}
+                      />
                     </span>
                     <span className="rhythm-count">{count}</span>
                   </div>
@@ -470,7 +587,7 @@ export default function App(): React.ReactElement {
 
             {!empty ? (
               <div className="stage-hint">
-                {kind === '3d' ? '拖动旋转 · 滚轮缩放 · 点星球看详情' : '点星球看详情 · 轨道外圈是当天更晚的时候'}
+                {kind === '3d' ? '拖动旋转 · 滚轮缩放 · 点星球看详情' : '拖动平移 · 滚轮缩放 · 双击复位 · 点星球看详情'}
               </div>
             ) : null}
           </div>
@@ -577,8 +694,8 @@ export default function App(): React.ReactElement {
 
           <section className="block">
             <h2>最近 7 天</h2>
-            <div className="trend" id="week-trend">
-              {week.map((point) => (
+            <div className="trend" id="week-trend" key={`week-${selectedDate}`}>
+              {week.map((point, index) => (
                 <button
                   type="button"
                   key={point.date}
@@ -590,7 +707,13 @@ export default function App(): React.ReactElement {
                   title={`${point.date} · ${formatDwell(point.dwellMs)}`}
                 >
                   <span className="trend-bar-wrap">
-                    <span className="trend-bar" style={{ height: `${Math.max(4, (point.dwellMs / weekMax) * 100)}%` }} />
+                    <span
+                      className="trend-bar"
+                      style={{
+                        height: `${Math.max(4, (point.dwellMs / weekMax) * 100)}%`,
+                        animationDelay: `${index * 55}ms`,
+                      }}
+                    />
                   </span>
                   <span className="trend-label">{shortDate(point.date)}</span>
                 </button>
@@ -601,6 +724,8 @@ export default function App(): React.ReactElement {
       </main>
 
       {toast ? <div className="toast">{toast}</div> : null}
+
+      <DebugPanel open={debugOpen} onClose={() => setDebugOpen(false)} />
 
       <footer className="footnote">
         只记录停留时长、进度与分区；不保存正文、不绑定账号。数据留在本机，14 天后自动清理。
