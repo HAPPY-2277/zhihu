@@ -40,10 +40,14 @@
           <dt>桌宠状态</dt>
           <dd id="pet-state">—</dd>
         </div>
+        <div class="row">
+          <dt>离开守护</dt>
+          <dd id="guard-count">—</dd>
+        </div>
       </dl>
 
       <section class="probe">
-        <h2>状态逐个点按<span>（人工验 2-1）</span></h2>
+        <h2>桌宠动作<span>10 个 · 人工验 2-1 / 2-6</span></h2>
         <div class="probe-actions">
           <button type="button" data-state="greet">打招呼</button>
           <button type="button" data-state="idle">待机</button>
@@ -51,7 +55,29 @@
           <button type="button" data-state="working">电脑</button>
           <button type="button" data-state="sleepy">瞌睡</button>
           <button type="button" data-state="hook">运球</button>
+          <button type="button" data-action="bounce" data-zone="头">蹦蹦跳跳</button>
+          <button type="button" data-action="tickle" data-zone="身体">挠痒打滚</button>
+          <button type="button" data-action="run" data-zone="脚">起跑冲刺</button>
+          <button type="button" data-action="wave" data-zone="手">招手致意</button>
         </div>
+        <button type="button" id="loop" class="loop" aria-pressed="false">
+          自动循环播放（关）
+        </button>
+        <p class="hint">把鼠标移到桌宠的头 / 身体 / 脚 / 手，也会触发对应反应。</p>
+      </section>
+
+      <section class="probe">
+        <h2>离开守护<span>切走时弹小窗</span></h2>
+        <div class="probe-actions guard-actions">
+          <button type="button" id="guard-try">试一下离开守护</button>
+          <button type="button" id="guard-toggle" class="guard-toggle" aria-pressed="true">
+            离开守护（开）
+          </button>
+        </div>
+        <p id="guard-reason" class="guard-reason">上次判定：—</p>
+        <p class="hint">
+          点文章里的链接会被按住并弹小窗，确认后才跳；切窗口 / 切标签页 0.9 秒后弹。单篇最多 2 次，点「忍痛离开」后本篇不再拦。
+        </p>
       </section>
 
       <section class="demo" id="demo-panel">

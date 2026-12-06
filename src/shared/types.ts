@@ -151,6 +151,18 @@ export interface FootprintDay {
  */
 export type PetState = 'greet' | 'idle' | 'wander' | 'working' | 'sleepy' | 'hook';
 
+/**
+ * 碰撞区。鼠标碰到桌宠时按落点分区触发不同反应（plan §6 T2-6 交互加分项）。
+ * 判定实现见 `content/pet/actions.ts` 的 `classifyZone`，纯函数、可单测。
+ */
+export type PetZone = 'head' | 'body' | 'feet' | 'hand';
+
+/**
+ * 桌宠动作态：与六态（PetState）并列的「表演」层，只由鼠标碰撞或调试面板触发，
+ * 不参与阅读驱动的状态机（R03 仍然成立：六态仍只由真实阅读行为驱动）。
+ */
+export type PetAction = 'bounce' | 'tickle' | 'run' | 'wave';
+
 /** 桌宠位置：距视口右/下的 px。缺省时用右下角默认位（plan §6 T2-5） */
 export interface PetPosition {
   right: number;
@@ -167,6 +179,11 @@ export interface Settings {
   noticeAcked: boolean;
   /** 拖拽后的位置；未拖动过则不写该字段（2-4） */
   petPosition?: PetPosition;
+  /**
+   * 离开守护开关（2026-12-03 增量）：读者切走时是否弹小窗挽留。
+   * 缺省视为开启（旧版本写下的 settings 没有这个字段）。
+   */
+  leaveGuard?: boolean;
   /**
    * 自建代理地址（契约 §3.2 修订：2026-12-01 新增可选字段）。
    * 缺省表示未部署/未配置 → content 侧走本地 mock provider，不发起任何网络请求。

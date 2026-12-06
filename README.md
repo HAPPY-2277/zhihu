@@ -24,6 +24,10 @@ P3「引子引擎」已收口（2026-12-02，3-3 / 3-7 / 3-4 / 3-5 因无真实�
 
 配置代理后即可切真实模型：`settings.proxyEndpoint` 填自建代理地址（只放地址，密钥只在服务端）。缺省不联网，走本地模板。
 
+2026-12-03 增补（`docs/change-requests/pet-interaction-2026-12-03.md`）：调试面板换成圆润大字号并扩到十个动作，多出的四个是鼠标碰撞反应——碰头蹦跳喷火、碰身体挠痒打滚、碰脚起跑冲刺、碰手招手致意；巡演开关跑在 content 里，关掉面板也能连播，默认关闭且不参与评分（R03）。
+
+2026-12-03 增补（`docs/change-requests/leave-guard-2026-12-03.md`）：点文章里的链接要去看别的页面时，**先把这次跳转按在文章页**（捕获阶段拦 `click`），读者仍停在原文；小窗确认「忍痛离开」后才跳到那个目标页面（`target=_blank` 的链接开新标签页），点「返回文章」则这次点击作废、位置不变。读者点到别的窗口 / 切标签页 0.9s 后，同样开一个 520×400、屏幕正中的独立小窗（知乎 modal 风格）问「确定要离开吗？」，附一句**逐字取自后文**的原话，两个按钮「返回文章」「忍痛离开」；点返回会把原标签页拉回前台并让桌宠挥手，点忍痛离开则本篇不再拦。单篇 2 次、90s 冷却、面板可一键关；小窗 20s 自动收起，读者自己点回文章也会安静关掉。
+
 仍待处理：
 
 - 契约 §2 引子 Schema、§3 storage key 仍是 v0.1 草案（新增字段均为可选，已登记修订）；
@@ -40,7 +44,7 @@ P3「引子引擎」已收口（2026-12-02，3-3 / 3-7 / 3-4 / 3-5 因无真实�
 npm install            # 首次
 npm run dev            # dashboard 开发预览
 npm run build:content  # → dist/content.js、dist/background.js + 拷贝 manifest.json
-npm run build:dashboard# → dist/dashboard/、dist/popup/
+npm run build:dashboard# → dist/dashboard/、dist/popup/、dist/guard/
 npm run build          # 两条链顺序执行，产出可加载的 dist/
 npm run seed:footprints# 载入 dist、灌演示足迹并打开 ?demo=1 的足迹页（先 build）
 npm run typecheck      # tsc --noEmit
@@ -86,6 +90,7 @@ src/content/host.ts            Shadow DOM 宿主 #zhpet-host
 src/content/selectors.ts       白名单、正文/标题/范围选择器（唯一存放处）
 src/content/reader.ts          正文切段、进度、阅读速率、降级
 src/content/pet/               六态状态机 machine、GIF 双帧 gif、气泡 bubble、拖拽 drag、样式
+src/content/pet/actions.ts     碰撞分区与四个动作（头/身体/脚/手），纯函数可单测
 src/content/notice.ts          首次使用告知卡（§0.7 三项内容 + 不再显示 / 停用）
 src/content/anomaly.ts         异常态提示卡（解析失败 / 超时 / 额度 / 空数据，带重试入口）
 src/shared/log.ts              调试日志开关（构建时注入 false，交付产物不留 console.debug）
@@ -102,6 +107,13 @@ server/llm.ts                  LLM 调用（temperature=0、超时预算、错�
 server/prompts.ts              prompt 版本与三段 system prompt
 server/worker.ts               Cloudflare Workers 入口
 server/dev-server.ts           本地 HTTPS 演练服务器（fake/503/hang/real）
+src/content/leave-watch.ts     离开检测：blur / 切标签页 → 0.9s 延时判定
+src/content/leave-guard.ts     守护限流判定（单篇 2 次 / 90s / 已表态离开）
+src/content/leave-intent.ts    点链接时按住跳转（window 捕获阶段 + preventDefault）
+src/shared/leave-target.ts     这次点击算不算离开：协议/同页/下载/newTab 判定
+src/shared/teaser.ts           小窗原句抽取：逐字、限长、避结论（R01）
+src/background/guard.ts        守护开窗：查重、定位、chrome.windows.create
+src/guard/                     离开守护小窗页（400×348，返回文章 / 忍痛离开）
 src/shared/content-id.ts       contentId = SHA-256(去参 URL) 前 16 位
 src/shared/deterministic.ts    门禁纯函数：锚定 / 剧透 / 3-gram 去重 / 长度 / 语气
 src/shared/outbound.ts         出站四字段白名单过滤器
@@ -120,10 +132,10 @@ src/dashboard/scene/scene2d.ts Canvas 2D 降级渲染（同一套布局）
 src/dashboard/neighbors.ts     邻居区客户端（background 转发，失败给结构化原因）
 server/neighbors.ts            邻居接口（知乎搜索，密钥只在环境变量，日志不含 Query）
 scripts/seed-footprints.mjs    一键演示：载入扩展 → 灌演示数据 → 打开 ?demo=1
-src/popup/                     调试面板（快照 + 六态点按 + 演示模式四开关 + 足迹入口）
+src/popup/                     调试面板（快照 + 六态/动作点按 + 巡演开关 + 演示模式四开关 + 离开守护开关 + 足迹入口）
 samples/offline/               三篇离线快照 HTML（回答页 + 两篇专栏），断网演示用
 scripts/serve-offline.mjs      离线快照本地 HTTPS 服务（host 解析映射，白名单不放宽）
-tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线 / 限流 / 缓存 / 会话采集单测
+tests/content/                 reader / selectors / 桌宠 / 意图 / 引子流水线 / 限流 / 缓存 / 会话采集 / 离开守护单测
 tests/background/              代理转发与邻居转发单测（请求体四键、超时、日志无正文）
 tests/server/                  代理 handler 与邻居接口单测（错误码、映射、降级）
 tests/dashboard/               画像 / 布局 / 格式化 / 演示数据单测

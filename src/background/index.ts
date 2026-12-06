@@ -1,16 +1,21 @@
-// 无状态转发：知乎站内 SPA 跳转通知 + 引子代理请求（E11：不存任何状态）。
+// 无状态转发：知乎站内 SPA 跳转通知 + 引子代理请求 + 离开守护开窗（E11：业务状态不放 background）。
 import {
   MSG_DEMO_RELAY,
+  MSG_GUARD_OPEN,
   MSG_HOOK_REQUEST,
   MSG_NAVIGATION,
   MSG_NEIGHBOR_REQUEST,
   type DemoCommandResponse,
   type DemoRelayRequest,
-  type HookRequest,
+  type GuardOpenResponse,
+  type HookRequestAction,
   type HookRequestResponse,
   type NavigationNotice,
   type NeighborResponse,
 } from '../shared/messages';
+import type { LeaveTarget } from '../shared/leave-target';
+import type { OutboundPayload } from '../shared/types';
+import { openGuardWindow, readScreenHint, watchGuardWindows } from './guard';
 import { forwardHook, type ProxyLogLine } from './proxy';
 import { forwardNeighbors } from './neighbors';
 
@@ -62,26 +67,59 @@ async function relayDemoCommand(request: DemoRelayRequest): Promise<DemoCommandR
   }
 }
 
+/** 消息形状一律按 unknown 收，逐字段收窄；background 不做业务判定，只守边界 */
+interface IncomingMessage {
+  type?: unknown;
+  teaser?: unknown;
+  title?: unknown;
+  target?: unknown;
+  screen?: unknown;
+  endpoint?: unknown;
+  action?: unknown;
+  payload?: unknown;
+  query?: unknown;
+  count?: unknown;
+  command?: unknown;
+  tabId?: unknown;
+}
+
+const HOOK_ACTIONS = new Set<string>(['tension', 'generate', 'rewrite', 'oneshot']);
+
+/** 结构对不对由这里把关，内容（scheme/长度）由 guard.ts 再核一遍 */
+function isLeaveTarget(value: unknown): value is LeaveTarget {
+  if (typeof value !== 'object' || value === null) return false;
+  const target = value as { url?: unknown; newTab?: unknown };
+  return typeof target.url === 'string' && typeof target.newTab === 'boolean';
+}
+
+function isOutboundPayload(value: unknown): value is OutboundPayload {
+  return typeof value === 'object' && value !== null;
+}
+
 chrome.runtime.onMessage.addListener(
   (
     message: unknown,
-    _sender,
-    sendResponse: (response?: HookRequestResponse | NeighborResponse | DemoCommandResponse) => void,
+    sender,
+    sendResponse: (
+      response?: HookRequestResponse | NeighborResponse | DemoCommandResponse | GuardOpenResponse,
+    ) => void,
   ) => {
     // 消息来自页面侧，按「不可信输入」处理：只声明用到的字段，逐个校验后再收窄。
     // 不用 HookRequest & NeighborRequest 交叉类型——两者的 type 是不同字面量，交叉后是 never。
-    const request = message as
-      | {
-          type?: unknown;
-          endpoint?: unknown;
-          action?: unknown;
-          payload?: unknown;
-          query?: unknown;
-          count?: unknown;
-          command?: unknown;
-          tabId?: unknown;
-        }
-      | null;
+    const request = message as IncomingMessage | null;
+
+    // 离开守护：content 判定完才发过来，这里只开窗；sender.tab 由 content 侧带上来
+    if (request?.type === MSG_GUARD_OPEN) {
+      const target = isLeaveTarget(request.target) ? request.target : undefined;
+      const screen = readScreenHint(request.screen);
+      void openGuardWindow(sender.tab, {
+        teaser: typeof request.teaser === 'string' ? request.teaser : '',
+        title: typeof request.title === 'string' ? request.title : '',
+        ...(target ? { target } : {}),
+        ...(screen ? { screen } : {}),
+      }).then(sendResponse);
+      return true;
+    }
 
     if (request?.type === MSG_DEMO_RELAY) {
       if (typeof request.command !== 'string') {
@@ -111,18 +149,23 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (request?.type !== MSG_HOOK_REQUEST) return false;
-    if (typeof request.endpoint !== 'string' || typeof request.action !== 'string' || typeof request.payload !== 'object' || request.payload === null) {
+
+    const endpoint = typeof request.endpoint === 'string' ? request.endpoint : '';
+    const action = typeof request.action === 'string' && HOOK_ACTIONS.has(request.action) ? request.action : '';
+    if (!endpoint || !action || !isOutboundPayload(request.payload)) {
       sendResponse({ ok: false, reason: 'bad-endpoint' });
       return false;
     }
 
     // 异步响应：返回 true 保持消息端口打开，否则 sendResponse 会被丢弃
     void forwardHook({
-      endpoint: request.endpoint,
-      action: request.action as HookRequest['action'],
-      payload: request.payload as HookRequest['payload'],
+      endpoint,
+      action: action as HookRequestAction,
+      payload: request.payload,
       log: logProxy,
     }).then(sendResponse);
     return true;
   },
 );
+
+watchGuardWindows();

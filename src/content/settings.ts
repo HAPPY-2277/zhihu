@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
   demoMode: false,
   petEnabled: true,
   noticeAcked: false,
+  leaveGuard: true,
   schemaVersion: '0.1',
 };
 

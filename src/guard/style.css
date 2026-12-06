@@ -1,0 +1,200 @@
+/* 离开守护小窗：520×400 的独立 popup，版式与配色对齐知乎 modal。
+   字体走系统栈（知乎同款），不引远程字体，断网也完整（§9）。
+   尺寸/位置由 background 决定，这里只管内容自适应。 */
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+    "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #121212;
+  --zh-blue: #056de8;
+  --zh-blue-hover: #0456b8;
+  --zh-ink: #121212;
+  --zh-ink-2: #444;
+  --zh-ink-3: #8590a6;
+  --zh-line: #ebebeb;
+  --zh-fill: #f6f6f6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #fff;
+}
+
+/* 头 / 身 / 脚三段：跟知乎弹窗一样，头和脚各一条 1px 分隔线 */
+.zm {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+  outline: none;
+  animation: zm-in 160ms ease-out both;
+}
+
+@keyframes zm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.zm-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--zh-line);
+}
+
+h1 {
+  margin: 0;
+  color: var(--zh-ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.zm-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--zh-ink-3);
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zm-close:hover {
+  background: var(--zh-fill);
+  color: var(--zh-ink);
+}
+
+.zm-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  min-height: 0;
+  padding: 18px 24px;
+}
+
+.zm-pet {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+
+.zm-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.zm-source {
+  margin: 0;
+  overflow: hidden;
+  color: var(--zh-ink-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zm-label {
+  margin: 12px 0 6px;
+  color: var(--zh-ink-2);
+  font-size: 13px;
+}
+
+/* 引用块：知乎正文里引用段的处理——浅灰底、4px 圆角、不描边 */
+.zm-quote {
+  display: -webkit-box;
+  margin: 0;
+  padding: 13px 16px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--zh-fill);
+  color: var(--zh-ink);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.zm-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--zh-line);
+}
+
+.zm-countdown {
+  color: var(--zh-ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.zm-btn {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 32px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.zm-btn-primary {
+  border: 1px solid var(--zh-blue);
+  background: var(--zh-blue);
+  color: #fff;
+}
+
+.zm-btn-primary:hover {
+  border-color: var(--zh-blue-hover);
+  background: var(--zh-blue-hover);
+}
+
+.zm-btn-ghost {
+  border: 1px solid #d3d3d3;
+  background: #fff;
+  color: var(--zh-ink-2);
+}
+
+.zm-btn-ghost:hover {
+  border-color: var(--zh-ink-3);
+  color: var(--zh-ink);
+}
+
+.zm-btn:focus-visible,
+.zm-close:focus-visible {
+  outline: 2px solid #8ab8f5;
+  outline-offset: 2px;
+}
