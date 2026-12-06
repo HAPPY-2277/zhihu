@@ -11,6 +11,7 @@
 | 材料 | 位置 |
 |---|---|
 | 可运行包（含安装说明） | `release/zhihu-kanshan-v0.1.0.zip`（按 AGENTS §4 不入库，随提交上传） |
+| 线上代理（扩展默认已指向） | https://zhpet-hook-proxy.netlify.app（Netlify Functions，`/hook` 与 `/neighbors`） |
 | 产品说明计划书 | `docs/proposal.md` |
 | 安装与体验说明 | `docs/安装说明.md` |
 | 代码仓库 | https://github.com/HAPPY-2277/zhihu |
@@ -23,7 +24,7 @@
 
 ## 当前状态（2026-12-07 交付）
 
-> 交付快照：`npm run typecheck` 0 错误，`npm test` 379 例全绿（35 个文件），覆盖率 语句 93.76% / 分支 86.04% / 函数 96.57% / 行 97.28%，`npm run build` 通过；`content.js` 66.05 KB（gzip 24.03 KB）、`background.js` 7.85 KB。以下按阶段记录。
+> 交付快照：`npm run typecheck` 0 错误，`npm test` 379 例全绿（35 个文件），覆盖率 语句 93.76% / 分支 86.04% / 函数 96.57% / 行 97.28%，`npm run build` 通过；`content.js` 66.07 KB（gzip 24.04 KB）、`background.js` 7.85 KB；生产产物 `console.debug` 0 条。线上代理 `https://zhpet-hook-proxy.netlify.app` 已接通知乎直答（`*.workers.dev` 国内 DNS 被污染，Cloudflare 版仅作海外备用）。以下按阶段记录。
 
 P5「稳定性与体验收口」已实现（留档 `docs/acceptance/P5.md`，证据 `docs/evidence/P5/`）：六类异常态各有明确提示与重试入口（解析失败 / 代理超时 / 模型额度 / 知乎额度 / 空数据 / WebGL 不可用）、popup 演示模式一总开关加四动作（强制触发 / 重置并灌种子 / 一键回放 / 强制降级，关闭后无残留）、三篇离线快照 + 本地 HTTPS 演练服务（断网全链路可演示）、足迹页「清空全部数据」两步确认（清空后字节数归零）、交付产物剔除调试日志（`content.js` 54KB < 150KB）、1366×768 与 125% 缩放的窄屏适配。
 

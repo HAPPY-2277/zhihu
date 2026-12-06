@@ -7,6 +7,19 @@
 
 **密钥只在服务端环境变量里**，仓库与扩展产物中零命中。
 
+## 上线状态（2026-12-07）
+
+| 部署 | 地址 | 状态 |
+|---|---|---|
+| Netlify Functions（交付默认） | `https://zhpet-hook-proxy.netlify.app` | `/neighbors` 200、`/hook` 200（`zhida-fast-1p5`），扩展默认指向 |
+| Cloudflare Workers（海外备用） | `https://zhpet-hook-proxy.zhpet.workers.dev` | 已部署；`*.workers.dev` 国内 DNS 被污染，仅作备用 |
+
+Netlify 入口是 `netlify/functions/api.ts`，只把 `Request` 交给 `server/worker.ts` 的 `fetch`，业务逻辑不分叉；密钥通过 Netlify 站点环境变量注入（`LLM_API_KEY`、`ZHIHU_ACCESS_SECRET` 为 secret，`LLM_BASE_URL`、`LLM_MODEL` 为普通变量）。部署命令：
+
+```bash
+npx netlify-cli deploy --prod --dir=netlify/static --site <site-id>
+```
+
 ## 接口
 
 `GET /neighbors?q=<标题>&count=5`

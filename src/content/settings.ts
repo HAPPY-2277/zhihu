@@ -7,6 +7,9 @@ export const DEFAULT_SETTINGS: Settings = {
   noticeAcked: false,
   leaveGuard: true,
   schemaVersion: '0.1',
+  // 交付版默认代理：Netlify Functions（*.netlify.app 国内可解析）。
+  // Cloudflare Workers 的 *.workers.dev 在国内 DNS 被污染，不作为默认。
+  proxyEndpoint: 'https://zhpet-hook-proxy.netlify.app',
 };
 
 export async function readSettings(): Promise<Settings> {

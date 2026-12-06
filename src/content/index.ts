@@ -374,7 +374,7 @@ async function fireHook(instance: PageInstance, options: { ignoreLimit?: boolean
 function noteGuard(instance: PageInstance, reason: string): void {
   if (instance.guardReason === reason) return;
   instance.guardReason = reason;
-  console.debug('[zhpet-guard]', reason);
+  dlog('[zhpet-guard]', reason);
   if (instance.host) instance.host.element.dataset.guardReason = reason;
 }
 

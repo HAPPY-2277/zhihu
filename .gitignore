@@ -30,3 +30,7 @@ material/__MACOSX/
 .box-agent/
 .box-agent-scratch/
 .workbuddy/
+
+# 部署工具的本地状态
+.netlify/
+server/.wrangler/

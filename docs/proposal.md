@@ -19,7 +19,7 @@
 
 两层都不替读者做决定。第一层是劝一句，第二层是按一下；第二层的总结按进度桶预生成，点击时只取缓存，没命中就只显示原句，不在点击那一刻调模型。
 
-当前状态：379 例单测全绿；真实知乎直答 11 次样本 P95 3.263s；守护切标签页路径已真机确认，链接拦截待真机复验；30 条人工盲评与代理部署尚未完成。
+当前状态：379 例单测全绿；真实知乎直答 11 次样本 P95 3.263s；代理已上线（Netlify Functions），`/hook` 与 `/neighbors` 实测 200；守护切标签页路径已真机确认，链接拦截待真机复验；30 条人工盲评尚未完成。
 
 ## 1. 问题与目标用户
 
@@ -347,7 +347,7 @@ flowchart TB
 
 ### 4.7 降级与稳定性
 
-六类异常各有提示与重试：解析失败、代理超时、模型额度、知乎额度、空数据、WebGL 不可用。引子失败出模板气泡，守护失败直接放行；生产产物 `console.debug` 为 0；`content.js` 66.05 KB、`background.js` 7.85 KB，均低于 150 KB 上限。最大风险是页面改版、模型限流、Windows 前台锁、链接拦截漏 `mousedown`；对应策略是候选选择器、缓存 / 模板、`drawAttention`、真机复验。
+六类异常各有提示与重试：解析失败、代理超时、模型额度、知乎额度、空数据、WebGL 不可用。引子失败出模板气泡，守护失败直接放行；生产产物 `console.debug` 为 0；`content.js` 66.07 KB、`background.js` 7.85 KB，均低于 150 KB 上限。最大风险是页面改版、模型限流、Windows 前台锁、链接拦截漏 `mousedown`；对应策略是候选选择器、缓存 / 模板、`drawAttention`、真机复验。
 
 ## 5. 知乎开放能力
 
@@ -429,10 +429,11 @@ flowchart TB
 ## 9. 当前状态
 
 - 379 例单测全绿（35 个文件），`typecheck` 0 错误，`npm run build` 成功。
-- `content.js` 66.05 KB（gzip 24.03 KB），`background.js` 7.85 KB，guard JS 2.80 KB，GIF 约 9.6 MB。
+- `content.js` 66.07 KB（gzip 24.04 KB），`background.js` 7.85 KB，guard JS 2.80 KB，GIF 约 9.6 MB。
 - 真实知乎直答 11 次样本 P95 3.263s；缓存命中 179ms；模板路径 88–92ms。
 - 守护切标签页路径已真机确认；链接拦截本地三场景通过、真机未跑通；预生成总结单测 8 例通过、真机未验证。
-- 30 条人工盲评、代理正式部署、十动作真机验证仍未完成。
+- 代理已上线：`https://zhpet-hook-proxy.netlify.app`（Netlify Functions，复用 `server/worker.ts` 的 Web 标准入口）。`/neighbors` 实测 200、返回真实知乎搜索结果；`/hook` 实测 200、返回 `model=zhida-fast-1p5` 与三条草稿；扩展默认 `proxyEndpoint` 指向该地址。
+- 30 条人工盲评与十动作真机验证仍未完成。
 
 项目在 8 天内从立项到可加载的 `dist/`；当前是功能冻结后的材料整理阶段。
 
