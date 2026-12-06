@@ -13,14 +13,19 @@
 
 | 部署 | 地址 | 状态 |
 |---|---|---|
-| Netlify Functions（交付默认） | `https://zhpet-hook-proxy.netlify.app` | `/neighbors` 200、`/hook` 200（`zhida-fast-1p5`），扩展默认指向 |
+| Netlify Functions（交付默认） | `https://zhpet-hook-proxy.netlify.app` | `/` 落地页 200、`/neighbors` 200、`/hook` 200（`zhida-fast-1p5`）、`/download/zhihu-kanshan-v0.1.0.zip` 200（9.99 MB）、`/api/oauth/status` `configured:true`；扩展默认指向 |
 | Cloudflare Workers（海外备用） | `https://zhpet-hook-proxy.zhpet.workers.dev` | 已部署；`*.workers.dev` 国内 DNS 被污染，仅作备用 |
 
 Netlify 入口是 `netlify/functions/api.ts`，只把 `Request` 交给 `server/worker.ts` 的 `fetch`，业务逻辑不分叉；密钥通过 Netlify 站点环境变量注入（`LLM_API_KEY`、`ZHIHU_ACCESS_SECRET` 为 secret，`LLM_BASE_URL`、`LLM_MODEL` 为普通变量）。部署命令：
 
+函数配置为 `path:'/*'` + `preferStatic:true`：先匹配已发布的静态文件（交付包），未命中才交给 Worker。因此**部署目录 MUST NOT 放 `index.html`**，否则会盖掉落地页。交付包不入库，部署前临时拼一个目录：
+
 ```bash
-npx netlify-cli deploy --prod --dir=netlify/static --site <site-id>
+mkdir -p tmp/deploy-static/download && cp release/zhihu-kanshan-v0.1.0.zip tmp/deploy-static/download/
+npx netlify-cli deploy --prod --site <site-id> --dir tmp/deploy-static --functions netlify/functions
 ```
+
+换包名或版本号时同步改 Netlify 环境变量 `RELEASE_URL`。
 
 ## 接口
 
@@ -73,11 +78,11 @@ npx netlify-cli deploy --prod --dir=netlify/static --site <site-id>
 
 **边界（不能对外宣称生产安全）**：知乎回调实测不回传 `state`，没有 PKCE / scope / refresh token / 撤销；`/user` 无正式 schema。页面与日志都按「仅适合临时联调」表述。token 只存 AES-GCM 加密的 HttpOnly cookie，1 小时过期，不落库、不进日志。
 
-部署步骤（Netlify 站点 `zhpet-hook-proxy`）：
+部署状态（Netlify 站点 `zhpet-hook-proxy`，2026-12-07 03:03 上线）：
 
-1. 站点 **Site configuration → Environment variables** 里加 `ZHIHU_OAUTH_APP_ID`（`1651`）、`ZHIHU_OAUTH_APP_KEY`（Secret）、`ZHIHU_OAUTH_REDIRECT_URI`、`OAUTH_SESSION_SECRET`（Secret，`openssl rand -hex 32`）。`ZHIHU_ACCESS_SECRET` 已有则复用。
-2. 回调地址填 `https://zhpet-hook-proxy.netlify.app/auth/callback`，两边必须完全一致；同时登记到知乎开放平台应用后台。
-3. 重新部署后验证：`curl -s https://zhpet-hook-proxy.netlify.app/api/oauth/status` 应返回 `configured:true`；浏览器打开根路径点「用知乎登录」，**最终授权确认必须本人点击**。
+1. ✅ 站点环境变量已配齐：`ZHIHU_OAUTH_APP_ID`（`1651`）、`ZHIHU_OAUTH_APP_KEY`（Secret）、`ZHIHU_OAUTH_REDIRECT_URI`、`OAUTH_SESSION_SECRET`（Secret，64 位 hex），`ZHIHU_ACCESS_SECRET` 复用。
+2. ⏳ 回调地址 `https://zhpet-hook-proxy.netlify.app/auth/callback` **尚未登记到知乎开放平台应用后台**，需应用所有者本人操作，两边必须完全一致。
+3. ✅ 已部署并验证：`/api/oauth/status` 返回 `configured:true`，`/api/oauth/start` 302 到 `openapi.zhihu.com/authorize`（未登录时落到知乎登录页）。**真实授权回调未验证**，要等第 2 步完成后由本人点「用知乎登录」。
 
 未完成第 1、2 步时，落地页会显示「服务端还没配置 OAuth 凭证（缺：…）」，`/api/oauth/start` 返回 503，不会把评委送去一个注定失败的授权页。
 

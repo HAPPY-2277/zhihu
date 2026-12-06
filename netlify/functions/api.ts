@@ -11,4 +11,6 @@ export default async function handler(request: Request): Promise<Response> {
   return worker.fetch(request, process.env as unknown as WorkerEnv);
 }
 
-export const config = { path: '/*' };
+// preferStatic：先匹配已发布的静态文件（如 /download/*.zip 交付包），未命中才交给 Worker。
+// 因此部署时静态目录里 MUST NOT 放 index.html，否则根路径会盖掉作品落地页。
+export const config = { path: '/*', preferStatic: true };
